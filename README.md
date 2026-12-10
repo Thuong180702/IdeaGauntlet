@@ -455,4 +455,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-MIT
+MIT — Copyright © 2026 [Thuong180702](https://github.com/Thuong180702). See [LICENSE](LICENSE) for details.
+
+---
+
+<sub>Built by <a href="https://github.com/Thuong180702">Thuong180702</a> · Copyright © 2026 Thuong180702</sub>
