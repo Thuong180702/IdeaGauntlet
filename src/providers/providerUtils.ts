@@ -6,7 +6,7 @@ import type { LLMProvider } from "../core/types.js";
 
 export type ProviderResolution = {
   provider: LLMProvider;
-  source: "flags" | "env" | "ollama" | "claude" | "groq";
+  source: "flags" | "env" | "ollama" | "claude" | "groq" | "openai" | "gemini";
 };
 
 export function resolveProvider(options?: {
@@ -108,6 +108,31 @@ export function resolveProvider(options?: {
     };
   }
 
+  if (process.env.OPENAI_API_KEY) {
+    return {
+      provider: new OpenAICompatibleProvider({
+        apiKey: process.env.OPENAI_API_KEY,
+        baseUrl: options?.baseUrl ?? process.env.IDEAGAUNTLET_BASE_URL ?? "https://api.openai.com/v1",
+        model: options?.model ?? process.env.IDEAGAUNTLET_MODEL ?? "gpt-4o-mini",
+      }),
+      source: "openai",
+    };
+  }
+
+  if (process.env.GEMINI_API_KEY) {
+    return {
+      provider: new OpenAICompatibleProvider({
+        apiKey: process.env.GEMINI_API_KEY,
+        baseUrl:
+          options?.baseUrl ??
+          process.env.IDEAGAUNTLET_BASE_URL ??
+          "https://generativelanguage.googleapis.com/v1beta/openai",
+        model: options?.model ?? process.env.IDEAGAUNTLET_MODEL ?? "gemini-2.5-flash",
+      }),
+      source: "gemini",
+    };
+  }
+
   if (options?.ollama) {
     return {
       provider: new OllamaProvider(options.model),
@@ -138,11 +163,11 @@ export function formatNoProviderError(): string {
     '  ANTHROPIC_API_KEY=sk-ant-... npx idea-gauntlet quick "your idea"',
     "",
     "Or configure a provider once, then run normally:",
-    "  - ANTHROPIC_API_KEY (sk-ant-…) or GROQ_API_KEY (gsk_…)",
+    "  - ANTHROPIC_API_KEY (sk-ant-…), OPENAI_API_KEY, GEMINI_API_KEY, or GROQ_API_KEY (gsk_…)",
     "  - IDEAGAUNTLET_API_KEY + IDEAGAUNTLET_BASE_URL + IDEAGAUNTLET_MODEL (any OpenAI-compatible)",
     "  - --ollama --model <local-model>  (free, local — needs Ollama running)",
     "",
-    "Using IdeaGauntlet inside Claude Code, Codex, or Cursor? No key needed — just ask:",
+    "Using IdeaGauntlet inside Antigravity, Claude Code, Codex, or Cursor? No key needed — just ask:",
     '  Use IdeaGauntlet court mode to stress-test this idea: ...',
   ].join("\n");
 }

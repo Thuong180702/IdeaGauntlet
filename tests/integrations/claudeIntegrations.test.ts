@@ -81,6 +81,13 @@ describe("Claude integration files", () => {
         expect(file.content).not.toMatch(/run `idea-gauntlet/);
       }
     });
+
+    it("uses valid Claude Code subagent frontmatter (name, description, model string)", () => {
+      for (const file of files) {
+        expect(file.content).toMatch(/^---\nname: [a-z0-9-]+\ndescription: ".+"\nmodel: sonnet\n---\n/);
+        expect(file.content).not.toContain("instructions: |");
+      }
+    });
   });
 
   describe("generateClaudeCommands", () => {
@@ -92,9 +99,11 @@ describe("Claude integration files", () => {
       }
     });
 
-    it("includes compare command", () => {
+    it("includes compare and assumptions commands", () => {
       const compareCmd = files.find((f) => f.path.includes("gauntlet-compare"));
+      const assumptionsCmd = files.find((f) => f.path.includes("gauntlet-assumptions"));
       expect(compareCmd).toBeDefined();
+      expect(assumptionsCmd).toBeDefined();
     });
 
     it("court command includes research layer note", () => {

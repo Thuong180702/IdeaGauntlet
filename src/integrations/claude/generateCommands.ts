@@ -76,6 +76,23 @@ ${mvp.requiredHeadings.map((h) => "- " + h).join("\n")}
 `,
     },
     {
+      path: ".claude/commands/gauntlet-assumptions.md",
+      description: "Claude Code slash command for assumption ledger",
+      content: `---
+name: gauntlet-assumptions
+description: Build a falsifiable Assumption Ledger with numeric kill thresholds and cheapest-test-first order
+---
+${AGENT_NATIVE_PREAMBLE}
+
+Identify what must be TRUE for this product idea to work, assign criticality (FATAL/MAJOR/MINOR) and current confidence, design a zero-code test for each, attach a concrete numeric kill threshold set before running the test, and order by criticality × uncertainty × cheapness.
+
+Required output headings:
+- This Idea Is Betting On
+- Test Order (Cheapest Idea-Killing Test First)
+- Budget to De-Risk
+`,
+    },
+    {
       path: ".claude/commands/gauntlet-compare.md",
       description: "Claude Code slash command for idea comparison",
       content: `---

@@ -11,6 +11,7 @@ export type ClaudeConfig = {
 };
 
 const DEFAULT_TIMEOUT_MS = 60000;
+export const DEFAULT_CLAUDE_MODEL = "claude-sonnet-5";
 
 export class ClaudeProvider implements LLMProvider {
   kind = "claude" as const;
@@ -20,7 +21,7 @@ export class ClaudeProvider implements LLMProvider {
     if (!config.apiKey) throw new Error("API key is required for ClaudeProvider");
     this.config = {
       apiKey: config.apiKey,
-      model: config.model ?? "claude-sonnet-5",
+      model: config.model ?? DEFAULT_CLAUDE_MODEL,
       timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS,
       baseUrl: (config.baseUrl ?? "https://api.anthropic.com").replace(/\/$/, ""),
     };
@@ -144,7 +145,7 @@ export class ClaudeProvider implements LLMProvider {
           "anthropic-version": "2023-06-01",
         },
         body: JSON.stringify({
-          model: this.config.model ?? "claude-sonnet-4-20250514",
+          model: this.config.model ?? DEFAULT_CLAUDE_MODEL,
           max_tokens: 1,
           messages: [{ role: "user", content: "hi" }],
         }),

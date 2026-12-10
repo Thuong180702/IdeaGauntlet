@@ -18,6 +18,8 @@ export async function usersCommand(
     founder: founderFromOptions(options),
     mode: "users",
     stage: options.stage as string,
+    market: options.market as string | undefined,
+    targetUsers: options.targetUsers as string | undefined,
   });
   const count = parseInt(String(options.personas ?? "6"), 10);
 

@@ -1,0 +1,19 @@
+{
+  "name": "idea-gauntlet",
+  "version": "0.9.0",
+  "description": "Stress-test product ideas with adversarial agents, 7-role court debate, falsifiable assumption ledgers, synthetic users, and resource-fitted MVP plans.",
+  "author": {
+    "name": "Thuong180702",
+    "url": "https://github.com/Thuong180702"
+  },
+  "homepage": "https://github.com/Thuong180702/IdeaGauntlet#readme",
+  "repository": "https://github.com/Thuong180702/IdeaGauntlet",
+  "license": "MIT",
+  "keywords": [
+    "product-discovery",
+    "startup",
+    "validation",
+    "adversarial-critique",
+    "idea-gauntlet"
+  ]
+}

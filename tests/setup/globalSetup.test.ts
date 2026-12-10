@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdirSync, writeFileSync, existsSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { globalSetup } from "../../src/setup/globalSetup.js";
@@ -9,6 +9,7 @@ let configHome: string;
 let claudeDir: string;
 let codexDir: string;
 let cursorDir: string;
+let antigravityDir: string;
 
 beforeEach(() => {
   testDir = join(tmpdir(), `ig-global-test-${Date.now()}`);
@@ -16,15 +17,18 @@ beforeEach(() => {
   claudeDir = join(testDir, "claude");
   codexDir = join(testDir, "codex");
   cursorDir = join(testDir, "cursor");
+  antigravityDir = join(testDir, "antigravity");
   mkdirSync(configHome, { recursive: true });
   mkdirSync(claudeDir, { recursive: true });
   mkdirSync(codexDir, { recursive: true });
   mkdirSync(cursorDir, { recursive: true });
+  mkdirSync(antigravityDir, { recursive: true });
   // Pre-set env vars for this test
   process.env.IDEAGAUNTLET_CONFIG_HOME = configHome;
   process.env.IDEAGAUNTLET_CLAUDE_DIR = claudeDir;
   process.env.IDEAGAUNTLET_CODEX_DIR = codexDir;
   process.env.IDEAGAUNTLET_CURSOR_DIR = cursorDir;
+  process.env.IDEAGAUNTLET_ANTIGRAVITY_DIR = antigravityDir;
 });
 
 afterEach(() => {
@@ -32,6 +36,7 @@ afterEach(() => {
   delete process.env.IDEAGAUNTLET_CLAUDE_DIR;
   delete process.env.IDEAGAUNTLET_CODEX_DIR;
   delete process.env.IDEAGAUNTLET_CURSOR_DIR;
+  delete process.env.IDEAGAUNTLET_ANTIGRAVITY_DIR;
   try { rmSync(testDir, { recursive: true, force: true }); } catch { /* already cleaned */ }
 });
 
@@ -40,22 +45,34 @@ describe("globalSetup install", () => {
     const result = await globalSetup({ mode: "install", force: false, flags: {} });
     expect(result.errors).toEqual([]);
 
-    // Claude files should exist
+    // Claude files should exist (including new assumptions skill)
     expect(existsSync(join(claudeDir, "skills", "gauntlet-quick", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(claudeDir, "skills", "gauntlet-assumptions", "SKILL.md"))).toBe(true);
     expect(existsSync(join(claudeDir, "agents", "market-skeptic.md"))).toBe(true);
     expect(existsSync(join(claudeDir, "commands", "gauntlet-quick.md"))).toBe(true);
+    expect(existsSync(join(claudeDir, "commands", "gauntlet-assumptions.md"))).toBe(true);
 
-    // Codex files
+    // Codex files (flat config.toml, NOT nested .codex/.codex/config.toml, plus skills)
     expect(existsSync(join(codexDir, "AGENTS.md"))).toBe(true);
+    expect(existsSync(join(codexDir, "config.toml"))).toBe(true);
+    expect(existsSync(join(codexDir, ".codex", "config.toml"))).toBe(false);
+    expect(existsSync(join(codexDir, "skills", "gauntlet-assumptions", "SKILL.md"))).toBe(true);
 
     // Cursor files
     expect(existsSync(join(cursorDir, "rules", "idea-gauntlet-quick.mdc"))).toBe(true);
 
+    // Antigravity plugin bundle
+    expect(existsSync(join(antigravityDir, "plugins", "idea-gauntlet", "plugin.json"))).toBe(true);
+    expect(existsSync(join(antigravityDir, "plugins", "idea-gauntlet", "skills", "gauntlet-court", "SKILL.md"))).toBe(true);
+
     // MCP standalone
     expect(existsSync(join(configHome, "mcp-config.json"))).toBe(true);
 
-    // Manifest
-    expect(existsSync(join(configHome, "install-manifest.json"))).toBe(true);
+    // Manifest with real package version (not hardcoded 0.2.1)
+    const manifestPath = join(configHome, "install-manifest.json");
+    expect(existsSync(manifestPath)).toBe(true);
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
+    expect(manifest.version).not.toBe("0.2.1");
   });
 
   it("is idempotent — second install reports already installed", async () => {

@@ -67,7 +67,7 @@ export function detectTool(tool: ToolName, ctx: ToolDetectionContext): ToolDetec
  * home as its root and is always considered detected.
  */
 export function detectAllTools(ctx: ToolDetectionContext): Map<string, ToolDetectionResult> {
-  const tools: ToolName[] = ["claude", "codex", "cursor"];
+  const tools: ToolName[] = ["claude", "codex", "cursor", "antigravity"];
   const results = new Map<string, ToolDetectionResult>();
 
   for (const tool of tools) {

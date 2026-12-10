@@ -1,7 +1,7 @@
 {
   "name": "idea-gauntlet",
-  "version": "0.8.0",
-  "description": "Stress-test product ideas with adversarial agents, synthetic users, and court-style critique.",
+  "version": "0.9.0",
+  "description": "Adversarial AI startup & product stress-tester: 8-role court debate, verified citation provenance, numeric kill-test ledgers, and 1-command plugins for Antigravity, Claude Code, Codex & Cursor.",
   "type": "module",
   "bin": {
     "idea-gauntlet": "dist/cli/index.js"
@@ -23,7 +23,7 @@
   ],
   "scripts": {
     "postinstall": "node -e \"try{require('fs').accessSync('dist/postinstall.js');require('child_process').execSync('node dist/postinstall.js',{stdio:'inherit'})}catch(e){process.exit(0)}\"",
-    "build": "tsup src/index.ts src/cli/index.ts src/postinstall.ts --format esm --dts --clean",
+    "build": "tsup src/index.ts src/cli/index.ts src/postinstall.ts --format esm --dts --clean --external playwright",
     "dev": "tsx src/cli/index.ts",
     "start": "node dist/cli/index.js",
     "test": "vitest run",
@@ -37,9 +37,14 @@
   "keywords": [
     "product-discovery",
     "validation",
-    "adversarial",
+    "adversarial-ai",
     "startup",
-    "idea"
+    "idea",
+    "claude-code",
+    "codex",
+    "antigravity",
+    "agent-skills",
+    "mcp"
   ],
   "license": "MIT",
   "author": "Thuong180702 (https://github.com/Thuong180702)",
@@ -56,8 +61,10 @@
   },
   "dependencies": {
     "cac": "^6.7.14",
-    "playwright": "^1.40.0",
     "zod": "^3.23.0"
+  },
+  "optionalDependencies": {
+    "playwright": "^1.40.0"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

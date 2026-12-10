@@ -5,6 +5,30 @@ All notable changes to IdeaGauntlet will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-12-10
+
+1-command native plugin installs straight from GitHub (Antigravity, Claude Code, Codex),
+fixed cross-platform agent setup, cleaner CLI/MCP plumbing, and a flagship real-world demo.
+
+### Added
+- **1-command native GitHub plugin installs (no API key needed):**
+  - Antigravity native plugin manifest (`plugin.json`) + root `skills/` → `agy plugin install https://github.com/Thuong180702/IdeaGauntlet`.
+  - Claude Code native plugin & marketplace manifests (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`) → `/plugin marketplace add Thuong180702/IdeaGauntlet` + `/plugin install idea-gauntlet@idea-gauntlet`.
+  - Universal Agent Skills layout (`skills/gauntlet-*/SKILL.md`) for Codex CLI (`$skill-installer` / `npx skills add Thuong180702/IdeaGauntlet`) and Cursor.
+- **First-class Antigravity support in `install` / `setup`:** auto-detects `~/.gemini/config` (and `--antigravity-dir` / `IDEAGAUNTLET_ANTIGRAVITY_DIR`), installs `plugins/idea-gauntlet/` globally and `.agents/skills/` locally.
+- **`gauntlet-assumptions` and `gauntlet-compare` skills** added to Claude Code, Codex, Antigravity, and root plugin bundles (6 skills total), plus `.claude/commands/gauntlet-assumptions.md`.
+- **Auto-detection for `OPENAI_API_KEY` and `GEMINI_API_KEY`** in CLI provider resolution and `doctor`.
+- **`--market` and `--target-users` CLI options** added to `court`, `users`, and `mvp` commands to match README documentation.
+- **Flagship `ClaimShield` example & animated `assets/demo.gif`:** replaced the simple `FocusRoom` / meeting-bot examples with a realistic healthcare AI SaaS stress test showcasing real regulatory/API evidence, stripped hallucinated citations, Steelman rescue, cross-examination, and a `$120 / 14-day` Assumption Ledger (`examples/sample-assumptions-report.md`).
+
+### Fixed
+- **Court mode corrupted `--json`, stdout pipes, and MCP stdio JSON-RPC:** `courtEngine.ts` logged phase progress via `console.log()` instead of `console.error()`. Progress now writes strictly to stderr and respects `--quiet`.
+- **Claude Code global setup wrote to the wrong directory on Windows & broke subagent frontmatter:** separated Claude Code (`~/.claude`, supporting `USERPROFILE` on Windows) from Claude Desktop (`%APPDATA%\Claude` / `~/Library/Application Support/Claude`), and fixed `.claude/agents/*.md` to standard Claude Code frontmatter (`name`, `description`, `model: sonnet`, body below `---`).
+- **Codex global setup failed on Windows and nested `.codex/.codex/config.toml`:** added `USERPROFILE` support, stripped duplicate `.codex/` prefix in global path mapping, removed invalid `[agents]` TOML syntax, and added `.codex/skills/`.
+- **MCP server violated JSON-RPC 2.0 on unknown notifications:** notifications without an `id` are no longer answered with error responses. Removed dead `--http` / `--port` flags from `idea-gauntlet mcp`.
+- **`postinstall` no longer pollutes global configs from ephemeral `_npx` caches**, and `globalSetup` now records the real `package.json` version in `install-manifest.json` instead of hardcoded `"0.2.1"`.
+- **Moved `playwright` to `optionalDependencies`** (with `--external playwright` in tsup) so global installs stay lightweight when headless browser fallback isn't needed.
+
 ## [0.8.0] - 2026-11-12
 
 Advice fitted to the founder's real resources, no more placeholder findings, and a

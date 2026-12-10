@@ -111,7 +111,11 @@ function handleMessage(line: string): void {
       break;
     }
     default:
-      respond(msg.id, null, { code: -32601, message: "Method not found" });
+      // Per JSON-RPC 2.0 / MCP spec, notifications (no id) must not receive a response.
+      if (msg.id !== undefined && msg.id !== null) {
+        respond(msg.id, null, { code: -32601, message: "Method not found" });
+      }
+      break;
   }
 }
 

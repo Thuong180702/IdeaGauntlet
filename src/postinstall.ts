@@ -15,7 +15,18 @@ import { globalSetup } from "./setup/globalSetup.js";
  * NEVER throws — errors are caught and printed as warnings so npm
  * install always succeeds regardless of integration setup outcome.
  */
+function isEphemeralNpxInstall(scriptPath?: string): boolean {
+  if (!scriptPath) return false;
+  const normalized = scriptPath.replace(/\\/g, "/");
+  return normalized.includes("/_npx/") || normalized.includes("/npm-cache/_npx/");
+}
+
 export async function runPostinstall(): Promise<void> {
+  // Never pollute global agent directories with paths pointing into an ephemeral npx cache.
+  if (isEphemeralNpxInstall(process.argv[1])) {
+    return;
+  }
+
   try {
     const result = await globalSetup({
       mode: "install",
@@ -42,7 +53,7 @@ export async function runPostinstall(): Promise<void> {
     }
 
     console.log("");
-    console.log(`  You can now ask Claude/Codex/Cursor:`);
+    console.log(`  You can now ask Antigravity/Claude/Codex/Cursor:`);
     console.log(`  "Use IdeaGauntlet to stress-test this idea: ..."`);
     console.log("");
     console.log(`  Run \`idea-gauntlet status\` to inspect integrations.`);

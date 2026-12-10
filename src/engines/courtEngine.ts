@@ -14,7 +14,7 @@ import { extractJSON } from "../utils/jsonRepair.js";
 import { performResearch } from "../search/searchOrchestrator.js";
 import { verifyScoreProvenance } from "../core/provenance.js";
 import type { ResearchBrief } from "../search/types.js";
-import { warnIfError } from "../utils/warn.js";
+import { warnIfError, isQuiet } from "../utils/warn.js";
 import { withProgress } from "../utils/progress.js";
 import { mapVerdictFromText } from "../core/verdictMapping.js";
 import {
@@ -98,7 +98,10 @@ export async function runCourtEngine(
   };
 
   // W-09: Progress indicator for court mode (15+ LLM calls total).
-  const courtProgress = (msg: string) => console.log(`  [court] ${msg}...`);
+  // Always write progress to stderr so --json, stdout pipes, and MCP stdio stay clean.
+  const courtProgress = (msg: string) => {
+    if (!isQuiet()) console.error(`  [court] ${msg}...`);
+  };
 
   courtProgress("Phase 1/4: Opening statements");
   const defenderRole = roles.find((r) => r.stance === "defender");

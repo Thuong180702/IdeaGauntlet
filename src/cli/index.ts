@@ -104,6 +104,8 @@ providerOptions(
 providerOptions(
   cli.command("court <idea>", "Run a court-style debate")
     .option("--stage <stage>", "Idea stage")
+    .option("--market <market>", "Target market description")
+    .option("--target-users <users>", "Comma-separated target users")
     .option("--json", "Output JSON")
     .option("-o, --output <file>", "Write to file")
     .option("--no-search", "Disable web search before analysis")
@@ -116,6 +118,8 @@ providerOptions(
   cli.command("users <idea>", "Generate synthetic user personas")
     .option("--personas <number>", "Number of personas", { default: "6" })
     .option("--stage <stage>", "Idea stage")
+    .option("--market <market>", "Target market description")
+    .option("--target-users <users>", "Comma-separated target users")
     .option("--json", "Output JSON")
     .option("-o, --output <file>", "Write to file")
     .option("--no-search", "Disable web search before analysis")
@@ -126,6 +130,8 @@ providerOptions(
 providerOptions(
   cli.command("mvp <idea>", "Generate a validation/MVP plan")
     .option("--stage <stage>", "Idea stage")
+    .option("--market <market>", "Target market description")
+    .option("--target-users <users>", "Comma-separated target users")
     .option("--json", "Output JSON")
     .option("-o, --output <file>", "Write to file")
     .option("--no-search", "Disable web search before analysis")
@@ -147,7 +153,7 @@ cli.command("init [directory]", "Scaffold an IdeaGauntlet workspace template")
   .option("--force", "Overwrite existing files")
   .action((directory, options) => initCommand(directory, options));
 
-cli.command("setup", "Generate integration files for Claude/Cursor/Codex/MCP")
+cli.command("setup", "Generate integration files for Antigravity/Claude/Codex/Cursor/MCP")
   .option("--all", "Install all integrations non-interactively in current project")
   .option("--dry-run", "Show what would be written without writing")
   .option("--force", "Overwrite existing files without confirmation")
@@ -158,18 +164,20 @@ cli.command("setup", "Generate integration files for Claude/Cursor/Codex/MCP")
   .option("--claude-dir <path>", "Claude Code config directory override (with --global)")
   .option("--codex-dir <path>", "Codex config directory override (with --global)")
   .option("--cursor-dir <path>", "Cursor config directory override (with --global)")
+  .option("--antigravity-dir <path>", "Antigravity config directory override (with --global)")
   .option("--config-home <path>", "IdeaGauntlet config directory override (with --global)")
   .action((options) => setupCommand(options));
 
-cli.command("install", "Install global Claude/Codex/Cursor integrations")
+cli.command("install", "Install global Antigravity/Claude/Codex/Cursor integrations")
   .option("--force", "Overwrite existing files")
   .option("--claude-dir <path>", "Claude Code config directory override")
   .option("--codex-dir <path>", "Codex config directory override")
   .option("--cursor-dir <path>", "Cursor config directory override")
+  .option("--antigravity-dir <path>", "Antigravity config directory override")
   .option("--config-home <path>", "IdeaGauntlet config directory override")
   .action((options) => installCommand(options));
 
-cli.command("uninstall", "Remove global Claude/Codex/Cursor integrations")
+cli.command("uninstall", "Remove global Antigravity/Claude/Codex/Cursor integrations")
   .option("--force", "Remove even if files were modified")
   .option("--config-home <path>", "IdeaGauntlet config directory override")
   .action((options) => uninstallCommand(options));
@@ -183,8 +191,6 @@ cli.command("doctor", "Check environment and configuration")
   .action((options) => doctorCommand(options));
 
 cli.command("mcp", "Start the MCP stdio server")
-  .option("--port <port>", "HTTP port (for HTTP transport)")
-  .option("--http", "Use HTTP transport instead of stdio")
   .action((options) => mcpCommand(options));
 
 providerOptions(

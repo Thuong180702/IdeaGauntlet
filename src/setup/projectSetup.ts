@@ -7,6 +7,7 @@ import { generateClaudeAgents } from "../integrations/claude/generateAgents.js";
 import { generateClaudeCommands } from "../integrations/claude/generateCommands.js";
 import { generateCursorRules } from "../integrations/cursor/generateCursorRules.js";
 import { generateCodexConfig } from "../integrations/codex/generateAgentsMd.js";
+import { generateWorkspaceAgentSkills } from "../integrations/antigravity/generateAntigravityPlugin.js";
 import { planSetupFiles, applyPlannedActions } from "./planSetupFiles.js";
 
 type TargetGroup = { key: string; label: string; files: IntegrationFile[] };
@@ -16,7 +17,8 @@ const ALL_GROUPS: TargetGroup[] = [
   { key: "claude-agents", label: "Claude Code agents", files: generateClaudeAgents() },
   { key: "claude-commands", label: "Claude Code commands", files: generateClaudeCommands() },
   { key: "cursor", label: "Cursor rules", files: generateCursorRules() },
-  { key: "codex", label: "Codex AGENTS.md + config", files: generateCodexConfig() },
+  { key: "codex", label: "Codex AGENTS.md + skills + config", files: generateCodexConfig() },
+  { key: "antigravity", label: "Antigravity / universal .agents/skills", files: generateWorkspaceAgentSkills() },
 ];
 
 export async function projectSetup(options: Record<string, unknown>): Promise<void> {

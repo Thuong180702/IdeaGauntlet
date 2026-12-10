@@ -1,0 +1,17 @@
+{
+  "name": "idea-gauntlet",
+  "displayName": "IdeaGauntlet",
+  "version": "0.9.0",
+  "description": "Adversarial product idea stress-tester: quick critique, multi-role court debate, falsifiable assumption ledgers, synthetic users, and resource-fitted MVP plans.",
+  "author": {
+    "name": "Thuong180702",
+    "url": "https://github.com/Thuong180702"
+  },
+  "homepage": "https://github.com/Thuong180702/IdeaGauntlet#readme",
+  "repository": "https://github.com/Thuong180702/IdeaGauntlet",
+  "suggestedPrompts": [
+    "Use IdeaGauntlet court mode to stress-test my product idea with my budget and time constraints",
+    "Build an IdeaGauntlet assumption ledger with numeric kill thresholds for this startup idea",
+    "Run an IdeaGauntlet quick critique and tell me the single fastest test to disprove this idea this week"
+  ]
+}

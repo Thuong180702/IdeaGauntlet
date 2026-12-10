@@ -1,4 +1,4 @@
-export type ToolName = "claude" | "codex" | "cursor" | "mcp";
+export type ToolName = "claude" | "codex" | "cursor" | "antigravity" | "mcp";
 
 export type InstallMode = "copy" | "symlink";
 

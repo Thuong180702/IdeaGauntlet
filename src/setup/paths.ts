@@ -1,6 +1,15 @@
 import { join } from "node:path";
 
 /**
+ * Resolve the user's home directory from the provided env map.
+ * Supports both POSIX `HOME` and Windows `USERPROFILE`.
+ */
+function resolveHomeDir(env: NodeJS.ProcessEnv): string | null {
+  const home = env["HOME"] || env["USERPROFILE"];
+  return home && home.length > 0 ? home : null;
+}
+
+/**
  * Resolve the IdeaGauntlet config home directory.
  *
  * Precedence: CLI flag > env var > OS standard path.
@@ -26,54 +35,60 @@ export function getIdeaGauntletConfigHome(
     const appData = env["APPDATA"];
     if (appData) return join(appData, "idea-gauntlet");
   } else if (platform === "darwin") {
-    const home = env["HOME"];
+    const home = resolveHomeDir(env);
     if (home) return join(home, "Library", "Application Support", "idea-gauntlet");
   } else {
     // linux, android, freebsd, etc.
     const xdg = env["XDG_CONFIG_HOME"];
     if (xdg) return join(xdg, "idea-gauntlet");
-    const home = env["HOME"];
+    const home = resolveHomeDir(env);
     if (home) return join(home, ".config", "idea-gauntlet");
   }
 
-  // Ultimate fallback — when HOME is also missing return a relative path
-  return join(env["HOME"] || "", ".config", "idea-gauntlet");
+  // Ultimate fallback — when HOME/USERPROFILE is also missing return a relative path
+  return join(resolveHomeDir(env) || "", ".config", "idea-gauntlet");
 }
 
 /**
  * Return the default root directory for a given tool, or null when the
  * platform/path cannot be determined.
  *
- * Supports env-var overrides per tool:
- *   - codex: CODEX_DIR, CODEX_CONFIG_DIR
+ * Tool paths:
+ *   - claude:      ~/.claude on all OSes (Claude Code reads skills/agents/commands here,
+ *                  including %USERPROFILE%\.claude on Windows).
+ *   - codex:       CODEX_DIR / CODEX_CONFIG_DIR / ~/.codex (supports USERPROFILE on Windows).
+ *   - cursor:      ~/.cursor on all OSes (falls back to %APPDATA%\Cursor on Windows if HOME/USERPROFILE unset).
+ *   - antigravity: ANTIGRAVITY_CONFIG_DIR / ~/.gemini/config (supports USERPROFILE on Windows).
  */
 export function getDefaultToolPath(
   tool: string,
   platform: NodeJS.Platform,
   env: NodeJS.ProcessEnv,
 ): string | null {
+  const home = resolveHomeDir(env);
+
   switch (tool) {
     case "claude": {
-      if (platform === "win32") {
-        const appData = env["APPDATA"];
-        return appData ? join(appData, "Claude") : null;
-      }
-      const home = env["HOME"];
-      return home ? join(home, ".claude") : null;
+      if (home) return join(home, ".claude");
+      return null;
     }
     case "codex": {
       const envDir = env["CODEX_DIR"] || env["CODEX_CONFIG_DIR"];
       if (envDir) return envDir;
-      const home = env["HOME"];
       return home ? join(home, ".codex") : null;
     }
     case "cursor": {
+      if (home) return join(home, ".cursor");
       if (platform === "win32") {
         const appData = env["APPDATA"];
         return appData ? join(appData, "Cursor") : null;
       }
-      const home = env["HOME"];
-      return home ? join(home, ".cursor") : null;
+      return null;
+    }
+    case "antigravity": {
+      const envDir = env["ANTIGRAVITY_CONFIG_DIR"];
+      if (envDir) return envDir;
+      return home ? join(home, ".gemini", "config") : null;
     }
     default:
       return null;
@@ -81,11 +96,32 @@ export function getDefaultToolPath(
 }
 
 /**
+ * Return the OS-standard directory where Claude Desktop stores `claude_desktop_config.json`,
+ * distinct from Claude Code's `~/.claude` directory.
+ */
+export function getClaudeDesktopDir(
+  platform: NodeJS.Platform,
+  env: NodeJS.ProcessEnv,
+): string | null {
+  if (platform === "win32") {
+    const appData = env["APPDATA"];
+    return appData ? join(appData, "Claude") : null;
+  }
+  const home = resolveHomeDir(env);
+  if (platform === "darwin") {
+    return home ? join(home, "Library", "Application Support", "Claude") : null;
+  }
+  const xdg = env["XDG_CONFIG_HOME"];
+  if (xdg) return join(xdg, "Claude");
+  return home ? join(home, ".config", "Claude") : null;
+}
+
+/**
  * Map a generated integration file path to its destination inside a tool's
  * detected root directory.
  *
  * Strips tool-specific prefixes so that generated files land in the correct
- * sub-directory of the tool's root.
+ * sub-directory of the tool's root (never duplicating `.claude/.claude` or `.codex/.codex`).
  */
 export function mapIntegrationFileToGlobalPath(
   tool: string,
@@ -94,17 +130,21 @@ export function mapIntegrationFileToGlobalPath(
 ): string {
   switch (tool) {
     case "claude":
-      // Generated: .claude/skills/..., .claude/agents/...
-      // Global:   <detectedRoot>/skills/..., <detectedRoot>/agents/...
+      // Generated: .claude/skills/..., .claude/agents/..., .claude/commands/...
+      // Global:   <detectedRoot>/skills/..., <detectedRoot>/agents/..., <detectedRoot>/commands/...
       return join(detectedRoot, generatedPath.replace(/^\.claude\//, ""));
     case "codex":
-      // Generated: AGENTS.md, .codex/config.toml
-      // Global:   <detectedRoot>/AGENTS.md, <detectedRoot>/.codex/config.toml
-      return join(detectedRoot, generatedPath);
+      // Generated: AGENTS.md, .codex/config.toml, .codex/skills/...
+      // Global:   <detectedRoot>/AGENTS.md, <detectedRoot>/config.toml, <detectedRoot>/skills/...
+      return join(detectedRoot, generatedPath.replace(/^\.codex\//, ""));
     case "cursor":
       // Generated: .cursor/rules/...
       // Global:   <detectedRoot>/rules/...
       return join(detectedRoot, generatedPath.replace(/^\.cursor\//, ""));
+    case "antigravity":
+      // Generated: plugins/idea-gauntlet/...
+      // Global:   <detectedRoot>/plugins/idea-gauntlet/...
+      return join(detectedRoot, generatedPath.replace(/^\.(?:gemini\/config|agents)\//, ""));
     default:
       return join(detectedRoot, generatedPath);
   }
@@ -121,9 +161,9 @@ export function getManifestPath(configHome: string): string {
 }
 
 /**
- * Path to the Claude Desktop config file inside the tool's detected root
- * (e.g. claude_desktop_config.json inside %APPDATA%/Claude or ~/.claude).
+ * Path to the Claude Desktop config file inside the Claude Desktop root
+ * (e.g. %APPDATA%/Claude/claude_desktop_config.json or ~/Library/Application Support/Claude/claude_desktop_config.json).
  */
-export function getClaudeDesktopConfigPath(detectedRoot: string): string {
-  return join(detectedRoot, "claude_desktop_config.json");
+export function getClaudeDesktopConfigPath(desktopRoot: string): string {
+  return join(desktopRoot, "claude_desktop_config.json");
 }

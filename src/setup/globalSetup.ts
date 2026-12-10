@@ -8,6 +8,7 @@ import { warnIfError } from "../utils/warn.js";
 import {
   getManifestPath,
   getMcpConfigPath,
+  getClaudeDesktopDir,
   getClaudeDesktopConfigPath,
   getIdeaGauntletConfigHome,
   mapIntegrationFileToGlobalPath,
@@ -17,6 +18,7 @@ import { generateClaudeAgents } from "../integrations/claude/generateAgents.js";
 import { generateClaudeCommands } from "../integrations/claude/generateCommands.js";
 import { generateCodexConfig } from "../integrations/codex/generateAgentsMd.js";
 import { generateCursorRules } from "../integrations/cursor/generateCursorRules.js";
+import { generateAntigravityPlugin } from "../integrations/antigravity/generateAntigravityPlugin.js";
 import type {
   ToolDetectionContext,
   InstallFile,
@@ -159,7 +161,20 @@ async function handleMcpClaudeConfig(
   };
 }
 
-function getGeneratorFiles(tool: string): InstallFile[] {
+function readPackageVersion(packageRoot: string): string {
+  try {
+    const pkgPath = resolve(packageRoot, "package.json");
+    if (existsSync(pkgPath)) {
+      const parsed = JSON.parse(readFileSync(pkgPath, "utf-8")) as { version?: string };
+      if (parsed.version) return parsed.version;
+    }
+  } catch {
+    // Fall back if package.json is unreadable
+  }
+  return "0.8.0";
+}
+
+function getGeneratorFiles(tool: string, packageVersion: string): InstallFile[] {
   switch (tool) {
     case "claude":
       return [...generateClaudeSkills(), ...generateClaudeAgents(), ...generateClaudeCommands()];
@@ -167,13 +182,15 @@ function getGeneratorFiles(tool: string): InstallFile[] {
       return generateCodexConfig();
     case "cursor":
       return generateCursorRules();
+    case "antigravity":
+      return generateAntigravityPlugin(packageVersion);
     default:
       return [];
   }
 }
 
-function buildPerToolFiles(tool: string, detectedRoot: string): InstallFile[] {
-  const generated = getGeneratorFiles(tool);
+function buildPerToolFiles(tool: string, detectedRoot: string, packageVersion: string): InstallFile[] {
+  const generated = getGeneratorFiles(tool, packageVersion);
   return generated.map((f) => ({
     path: mapIntegrationFileToGlobalPath(tool, f.path, detectedRoot),
     content: f.content,
@@ -235,6 +252,7 @@ export async function globalSetup(options: GlobalSetupOptions): Promise<GlobalSe
     const detectionResults = detectAllTools(ctx);
     const nodePath = process.execPath;
     const packageRoot = resolvePackageRoot();
+    const packageVersion = readPackageVersion(packageRoot);
     const cliPath = resolveMcpCliPath(packageRoot);
 
     const allEntries: InstallEntry[] = [];
@@ -267,8 +285,8 @@ export async function globalSetup(options: GlobalSetupOptions): Promise<GlobalSe
         continue;
       }
 
-      // Claude, Codex, Cursor: generate integration files
-      const toolFiles = buildPerToolFiles(tool, result.root);
+      // Claude, Codex, Cursor, Antigravity: generate integration files
+      const toolFiles = buildPerToolFiles(tool, result.root, packageVersion);
       const plan = planSetupFiles(toolFiles, { force: options.force });
       planActions.push(...plan.actions);
 
@@ -300,18 +318,21 @@ export async function globalSetup(options: GlobalSetupOptions): Promise<GlobalSe
         }
       }
 
-      // Claude-specific MCP config
-      if (tool === "claude" && result.detected) {
-        const mcpClaude = await handleMcpClaudeConfig(result.root, nodePath, cliPath, options.force);
-        if (mcpClaude.action && mcpClaude.action.type !== "conflict") {
-          planActions.push(mcpClaude.action);
-        }
-        if (mcpClaude.entry) {
-          allEntries.push(mcpClaude.entry);
-        } else if (mcpClaude.action?.type === "conflict") {
-          // Preserve existing manifest entry for MCP conflict
-          const existing = existingEntriesByPath.get(getClaudeDesktopConfigPath(result.root));
-          if (existing) allEntries.push(existing);
+      // Claude Desktop MCP config — write only to Claude Desktop's actual OS directory when it exists
+      // and Claude was auto-detected (not overridden to an isolated dir via flag/env).
+      if (tool === "claude" && result.detected && result.source === "standard") {
+        const desktopDir = getClaudeDesktopDir(process.platform, process.env);
+        if (desktopDir && existsSync(desktopDir)) {
+          const mcpClaude = await handleMcpClaudeConfig(desktopDir, nodePath, cliPath, options.force);
+          if (mcpClaude.action && mcpClaude.action.type !== "conflict") {
+            planActions.push(mcpClaude.action);
+          }
+          if (mcpClaude.entry) {
+            allEntries.push(mcpClaude.entry);
+          } else if (mcpClaude.action?.type === "conflict") {
+            const existing = existingEntriesByPath.get(getClaudeDesktopConfigPath(desktopDir));
+            if (existing) allEntries.push(existing);
+          }
         }
       }
     }
@@ -343,7 +364,7 @@ export async function globalSetup(options: GlobalSetupOptions): Promise<GlobalSe
 
     // Write manifest (blocking -- rollback on failure)
     const manifest: InstallManifest = {
-      version: "0.2.1",
+      version: packageVersion,
       installedAt: new Date().toISOString(),
       packageRoot,
       entries: allEntries,

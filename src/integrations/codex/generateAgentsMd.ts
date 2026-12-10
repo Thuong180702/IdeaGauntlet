@@ -1,6 +1,7 @@
 import type { IntegrationFile } from "../types.js";
 import { AGENT_NATIVE_PREAMBLE } from "../../workflows/formatters/formatForAgentInstructions.js";
 import { getWorkflow } from "../../workflows/definitions.js";
+import { generateStandardSkills } from "../shared/generateStandardSkills.js";
 
 export function generateCodexConfig(): IntegrationFile[] {
   const court = getWorkflow("court");
@@ -43,6 +44,11 @@ ${court.roles.map((r) => `- **${r.name}**: ${r.mandate}`).join("\n")}
 
 Output sections: ${court.requiredHeadings.join(", ")}
 
+### Assumption Ledger
+Surface the 5-7 falsifiable assumptions this idea bets on, attach a concrete numeric kill threshold to each, design zero-code tests, and order by criticality x uncertainty x cheapness (cheapest idea-killing test first).
+
+Output sections: This Idea Is Betting On, Test Order (Cheapest Idea-Killing Test First), Budget to De-Risk
+
 ### Synthetic Users
 ${users.purpose}
 
@@ -51,26 +57,29 @@ Output: ${users.sections.map((s) => `${s.heading} (${s.purpose})`).join("; ")}
 ### MVP Planning
 ${mvp.purpose}
 
-Output: ${mvp.requiredHeadings.join(", ")}
+Output sections: ${mvp.requiredHeadings.join(", ")}
 
 ### Idea Comparison
 ${compare.purpose}
 
-Output: ${compare.requiredHeadings.join(", ")}
+Output sections: ${compare.requiredHeadings.join(", ")}
 `,
     },
     {
       path: ".codex/config.toml",
       description: "Codex TOML configuration",
-      content: `# IdeaGauntlet workflows
-# When the user asks for IdeaGauntlet analysis, execute natively.
-# Do not run the idea-gauntlet CLI unless the user explicitly asks for terminal execution.
-
-[agents]
-skeptic = { definition = "AGENTS.md" }
-defender = { definition = "AGENTS.md" }
-judge = { definition = "AGENTS.md" }
+      content: `# IdeaGauntlet configuration for Codex CLI
+# Agent-native skills in skills/gauntlet-*/SKILL.md and AGENTS.md run directly using
+# Codex's own model — no IdeaGauntlet API key required.
+#
+# Optional: if you also want the IdeaGauntlet MCP server (requires an LLM API key in env),
+# uncomment the block below:
+#
+# [mcp_servers.idea-gauntlet]
+# command = "npx"
+# args = ["-y", "idea-gauntlet", "mcp"]
 `,
     },
+    ...generateStandardSkills(".codex/skills", "Codex"),
   ];
 }

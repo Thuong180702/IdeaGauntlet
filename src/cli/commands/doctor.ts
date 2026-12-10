@@ -33,7 +33,7 @@ export async function doctorCommand(
     status: provider ? "pass" : "warn",
     message: provider ?? "None configured (analysis commands need one; setup/init/doctor work without)",
     detail: verbose && !provider
-      ? "Set ANTHROPIC_API_KEY, GROQ_API_KEY, or IDEAGAUNTLET_API_KEY (+ IDEAGAUNTLET_BASE_URL / IDEAGAUNTLET_MODEL), or pass --ollama"
+      ? "Set ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, or IDEAGAUNTLET_API_KEY (+ IDEAGAUNTLET_BASE_URL / IDEAGAUNTLET_MODEL), or pass --ollama"
       : undefined,
   });
 
@@ -121,11 +121,11 @@ export async function doctorCommand(
       [
         "",
         "Next step — pick one way to run analyses:",
-        "  export ANTHROPIC_API_KEY=...        (or GROQ_API_KEY / IDEAGAUNTLET_API_KEY)",
+        "  export ANTHROPIC_API_KEY=...        (or OPENAI_API_KEY / GEMINI_API_KEY / GROQ_API_KEY / IDEAGAUNTLET_API_KEY)",
         ollamaOk
           ? "  idea-gauntlet quick \"your idea\" --ollama --model <local-model>"
           : "  install Ollama (https://ollama.com), then add --ollama --model <local-model>",
-        "  idea-gauntlet setup                 (no key: run inside Claude Code / Cursor / Codex)",
+        "  idea-gauntlet install               (no key: run inside Antigravity / Claude Code / Codex / Cursor)",
       ].join("\n"),
     );
   } else {
@@ -140,6 +140,8 @@ function describeProvider(): string | null {
   const via: Record<string, string> = {
     claude: "Anthropic",
     groq: "Groq",
+    openai: "OpenAI",
+    gemini: "Google Gemini",
     env: `OpenAI-compatible at ${getBaseUrl()}`,
     flags: "OpenAI-compatible",
     ollama: "Ollama",

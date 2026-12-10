@@ -3,6 +3,7 @@ import { join } from "node:path";
 import {
   getIdeaGauntletConfigHome,
   getDefaultToolPath,
+  getClaudeDesktopDir,
   mapIntegrationFileToGlobalPath,
   getMcpConfigPath,
   getManifestPath,
@@ -106,11 +107,12 @@ describe("getIdeaGauntletConfigHome", () => {
 // ---------------------------------------------------------------------------
 describe("getDefaultToolPath", () => {
   describe("claude", () => {
-    it("returns APPDATA\\Claude on Windows", () => {
+    it("returns USERPROFILE\\.claude on Windows (Claude Code path)", () => {
       const result = getDefaultToolPath("claude", "win32", {
+        USERPROFILE: "C:\\Users\\me",
         APPDATA: "C:\\Users\\me\\AppData\\Roaming",
       });
-      expect(result).toBe(join("C:\\Users\\me\\AppData\\Roaming", "Claude"));
+      expect(result).toBe(join("C:\\Users\\me", ".claude"));
     });
 
     it("returns ~/.claude on macOS", () => {
@@ -123,9 +125,21 @@ describe("getDefaultToolPath", () => {
       expect(result).toBe(join("/home/me", ".claude"));
     });
 
-    it("returns null on Windows without APPDATA", () => {
+    it("returns null on Windows without HOME or USERPROFILE", () => {
       const result = getDefaultToolPath("claude", "win32", {});
       expect(result).toBeNull();
+    });
+  });
+
+  describe("getClaudeDesktopDir", () => {
+    it("returns APPDATA\\Claude on Windows", () => {
+      const result = getClaudeDesktopDir("win32", { APPDATA: "C:\\Users\\me\\AppData\\Roaming" });
+      expect(result).toBe(join("C:\\Users\\me\\AppData\\Roaming", "Claude"));
+    });
+
+    it("returns ~/Library/Application Support/Claude on macOS", () => {
+      const result = getClaudeDesktopDir("darwin", { HOME: "/Users/me" });
+      expect(result).toBe(join("/Users/me", "Library", "Application Support", "Claude"));
     });
   });
 
@@ -133,6 +147,11 @@ describe("getDefaultToolPath", () => {
     it("returns ~/.codex by default", () => {
       const result = getDefaultToolPath("codex", "linux", { HOME: "/home/me" });
       expect(result).toBe(join("/home/me", ".codex"));
+    });
+
+    it("returns USERPROFILE\\.codex on Windows", () => {
+      const result = getDefaultToolPath("codex", "win32", { USERPROFILE: "C:\\Users\\me" });
+      expect(result).toBe(join("C:\\Users\\me", ".codex"));
     });
 
     it("honours CODEX_DIR env var", () => {
@@ -153,7 +172,15 @@ describe("getDefaultToolPath", () => {
   });
 
   describe("cursor", () => {
-    it("returns APPDATA\\Cursor on Windows", () => {
+    it("returns USERPROFILE\\.cursor on Windows when USERPROFILE is set", () => {
+      const result = getDefaultToolPath("cursor", "win32", {
+        USERPROFILE: "C:\\Users\\me",
+        APPDATA: "C:\\Users\\me\\AppData\\Roaming",
+      });
+      expect(result).toBe(join("C:\\Users\\me", ".cursor"));
+    });
+
+    it("falls back to APPDATA\\Cursor on Windows without HOME/USERPROFILE", () => {
       const result = getDefaultToolPath("cursor", "win32", {
         APPDATA: "C:\\Users\\me\\AppData\\Roaming",
       });
@@ -168,6 +195,26 @@ describe("getDefaultToolPath", () => {
     it("returns ~/.cursor on Linux", () => {
       const result = getDefaultToolPath("cursor", "linux", { HOME: "/home/me" });
       expect(result).toBe(join("/home/me", ".cursor"));
+    });
+  });
+
+  describe("antigravity", () => {
+    it("returns ~/.gemini/config on Linux", () => {
+      const result = getDefaultToolPath("antigravity", "linux", { HOME: "/home/me" });
+      expect(result).toBe(join("/home/me", ".gemini", "config"));
+    });
+
+    it("returns USERPROFILE\\.gemini\\config on Windows", () => {
+      const result = getDefaultToolPath("antigravity", "win32", { USERPROFILE: "C:\\Users\\me" });
+      expect(result).toBe(join("C:\\Users\\me", ".gemini", "config"));
+    });
+
+    it("honours ANTIGRAVITY_CONFIG_DIR env var", () => {
+      const result = getDefaultToolPath("antigravity", "linux", {
+        HOME: "/home/me",
+        ANTIGRAVITY_CONFIG_DIR: "/custom/agy",
+      });
+      expect(result).toBe("/custom/agy");
     });
   });
 
@@ -217,13 +264,22 @@ describe("mapIntegrationFileToGlobalPath", () => {
     expect(result).toBe(join("/home/me/.claude", "skills/gauntlet-quick/SKILL.md"));
   });
 
-  it("handles codex with .codex/ prefix as pass-through", () => {
+  it("strips .codex/ prefix for codex so config.toml does not nest under .codex/.codex", () => {
     const result = mapIntegrationFileToGlobalPath(
       "codex",
       ".codex/config.toml",
       "/home/me/.codex",
     );
-    expect(result).toBe(join("/home/me/.codex", ".codex/config.toml"));
+    expect(result).toBe(join("/home/me/.codex", "config.toml"));
+  });
+
+  it("maps antigravity plugin files directly under detected config root", () => {
+    const result = mapIntegrationFileToGlobalPath(
+      "antigravity",
+      "plugins/idea-gauntlet/plugin.json",
+      "/home/me/.gemini/config",
+    );
+    expect(result).toBe(join("/home/me/.gemini/config", "plugins/idea-gauntlet/plugin.json"));
   });
 
   it("uses join for default/unknown tool", () => {

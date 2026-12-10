@@ -19,6 +19,8 @@ export async function courtCommand(
     founder: founderFromOptions(options),
     mode: "court",
     stage: options.stage as string,
+    market: options.market as string | undefined,
+    targetUsers: options.targetUsers as string | undefined,
   });
 
   const provider = await resolveCliProvider(options);

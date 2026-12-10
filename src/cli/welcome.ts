@@ -22,7 +22,8 @@ export function formatWelcome(version: string): string {
     "",
     "First time?",
     "  idea-gauntlet doctor     check your setup and see which LLM provider will be used",
-    "  idea-gauntlet setup      use it inside Claude Code / Cursor / Codex — no API key needed",
+    "  idea-gauntlet install    global install for Antigravity / Claude Code / Codex / Cursor — no API key needed",
+    "  idea-gauntlet setup      project-local integration files (`--all` to commit into a repo)",
     "",
     "All commands: idea-gauntlet --help     One command: idea-gauntlet <command> --help",
   ].join("\n");

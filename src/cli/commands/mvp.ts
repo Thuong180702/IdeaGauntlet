@@ -11,7 +11,14 @@ export async function mvpCommand(ideaArg: string, rawOptions: Record<string, unk
   const options = normalizeOptions(rawOptions);
   const provider = await resolveCliProvider(options);
 
-  const idea = parseIdeaInput({ idea: loadIdeaInput(ideaArg), mode: "mvp", stage: options.stage as string, founder: founderFromOptions(options) });
+  const idea = parseIdeaInput({
+    idea: loadIdeaInput(ideaArg),
+    mode: "mvp",
+    stage: options.stage as string,
+    market: options.market as string | undefined,
+    targetUsers: options.targetUsers as string | undefined,
+    founder: founderFromOptions(options),
+  });
   const enableSearch = !options.noSearch;
   const report = await runMvpPlanner(idea, provider, { enableSearch });
   report.markdown = buildReport(report);

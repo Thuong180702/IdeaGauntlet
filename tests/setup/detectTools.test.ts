@@ -154,20 +154,19 @@ describe("detectTool", () => {
     expect(result).toEqual({ detected: true, root: tmpCodexDir, source: "standard" });
   });
 
-  it("detects claude on Windows standard path", () => {
+  it("detects claude on Windows standard path (USERPROFILE\\.claude)", () => {
     const ctx = makeContext({
       platform: "win32",
-      env: { APPDATA: tmpHome },
+      env: { USERPROFILE: tmpHome },
     });
-    // APPDATA/Claude must exist — create it
-    const winClaude = join(tmpHome, "Claude");
-    mkdirSync(winClaude, { recursive: true });
-    try {
-      const result = detectTool("claude", ctx);
-      expect(result).toEqual({ detected: true, root: winClaude, source: "standard" });
-    } finally {
-      rmSync(winClaude, { recursive: true, force: true });
-    }
+    const result = detectTool("claude", ctx);
+    expect(result).toEqual({ detected: true, root: tmpClaudeDir, source: "standard" });
+  });
+
+  it("detects antigravity via flag override", () => {
+    const ctx = makeContext({ flags: { "antigravity-dir": "/custom/agy" } });
+    const result = detectTool("antigravity", ctx);
+    expect(result).toEqual({ detected: true, root: "/custom/agy", source: "flag" });
   });
 
   // ---- missing path ----
@@ -240,18 +239,20 @@ describe("detectTool", () => {
 // detectAllTools
 // ---------------------------------------------------------------------------
 describe("detectAllTools", () => {
-  it("returns map with all four tools when all flags are set", () => {
+  it("returns map with all five tools when all flags are set", () => {
     const ctx = makeContext({
       flags: {
         "claude-dir": "/tmp/claude",
         "codex-dir": "/tmp/codex",
         "cursor-dir": "/tmp/cursor",
+        "antigravity-dir": "/tmp/agy",
       },
     });
     const result = detectAllTools(ctx);
     expect(result.has("claude")).toBe(true);
     expect(result.has("codex")).toBe(true);
     expect(result.has("cursor")).toBe(true);
+    expect(result.has("antigravity")).toBe(true);
     expect(result.has("mcp")).toBe(true);
   });
 

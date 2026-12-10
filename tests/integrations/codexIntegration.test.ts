@@ -72,4 +72,14 @@ describe("Codex integration", () => {
     expect(agentsMd!.content).not.toMatch(/tool is not installed/i);
     expect(agentsMd!.content).not.toMatch(/Không thấy tool IdeaGauntlet/i);
   });
+
+  it("generates valid Codex skills and avoids broken [agents] TOML table", () => {
+    const configToml = files.find((f) => f.path === ".codex/config.toml");
+    expect(configToml).toBeDefined();
+    expect(configToml!.content).not.toContain("skeptic = { definition =");
+    const quickSkill = files.find((f) => f.path === ".codex/skills/gauntlet-quick/SKILL.md");
+    const assumptionsSkill = files.find((f) => f.path === ".codex/skills/gauntlet-assumptions/SKILL.md");
+    expect(quickSkill).toBeDefined();
+    expect(assumptionsSkill).toBeDefined();
+  });
 });

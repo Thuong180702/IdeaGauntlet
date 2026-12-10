@@ -1,0 +1,25 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "idea-gauntlet",
+  "owner": {
+    "name": "Thuong180702"
+  },
+  "metadata": {
+    "description": "IdeaGauntlet — adversarial product idea critique, multi-role court debate, and falsifiable assumption ledgers for Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "idea-gauntlet",
+      "description": "Stress-test product ideas with quick critique, 7-role court debate, assumption ledger with numeric kill thresholds, synthetic users, and MVP validation plans — no external API key required.",
+      "version": "0.9.0",
+      "author": {
+        "name": "Thuong180702"
+      },
+      "homepage": "https://github.com/Thuong180702/IdeaGauntlet#readme",
+      "repository": "https://github.com/Thuong180702/IdeaGauntlet",
+      "license": "MIT",
+      "category": "productivity",
+      "source": "./"
+    }
+  ]
+}
