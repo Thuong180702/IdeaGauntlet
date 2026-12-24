@@ -18,7 +18,7 @@ export function buildReport(report: GauntletReport): string {
 
   // A saved report must say so itself — the stderr warning is gone by the time someone reads the file.
   if (report.partial) {
-    lines.push("> ⚠ **Partial report.** The model's answer could not be fully used, so some sections below hold placeholder values rather than analysis. Re-run before acting on it.");
+    lines.push("> ⚠ **Partial report.** The model's answer could not be fully used, so some sections below are missing or incomplete. Re-run before acting on it.");
     for (const w of report.warnings ?? []) lines.push(`> - ${w}`);
     lines.push("");
   }

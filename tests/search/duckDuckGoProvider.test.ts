@@ -52,8 +52,10 @@ describe("DuckDuckGoProvider", () => {
       text: async () => html,
     });
 
-    const results = await provider.search("test", 5);
-    // Should attempt to parse HTML
-    expect(mockFetch).toHaveBeenCalled();
+    const results = await new DuckDuckGoProvider().search("test", 5);
+    expect(results).toEqual([
+      { title: "Example Page", url: "https://example.com/page", snippet: "This is a snippet of the page" },
+      { title: "Example Org", url: "https://example.org", snippet: "Description of org" },
+    ]);
   });
 });

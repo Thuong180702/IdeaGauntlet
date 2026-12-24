@@ -3,6 +3,7 @@ import { parseIdeaInput, normalizeOptions } from "../../utils/parseInput.js";
 import { founderFromOptions } from "../../core/founderContext.js";
 import { resolveCliProvider } from "../context.js";
 import { runMvpPlanner } from "../../engines/mvpPlanner.js";
+import { assertAnalysisProduced } from "../../core/analysisError.js";
 import { buildReport } from "../../core/report.js";
 import { safeWriteOutput } from "../../utils/safeWrite.js";
 import { saveReport } from "../../history/historyStore.js";
@@ -21,6 +22,7 @@ export async function mvpCommand(ideaArg: string, rawOptions: Record<string, unk
   });
   const enableSearch = !options.noSearch;
   const report = await runMvpPlanner(idea, provider, { enableSearch });
+  assertAnalysisProduced(report);
   report.markdown = buildReport(report);
 
   if (options.save) {

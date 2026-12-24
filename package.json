@@ -1,7 +1,7 @@
 {
   "name": "idea-gauntlet",
-  "version": "0.9.0",
-  "description": "Adversarial AI startup & product stress-tester: 8-role court debate, verified citation provenance, numeric kill-test ledgers, and 1-command plugins for Antigravity, Claude Code, Codex & Cursor.",
+  "version": "0.10.0",
+  "description": "Stress-test a startup idea with real prices, ratings and complaints, and check every number against its source. One skill, 15 modes, no API key.",
   "type": "module",
   "bin": {
     "idea-gauntlet": "dist/cli/index.js"
@@ -18,6 +18,7 @@
   },
   "files": [
     "dist",
+    "skills",
     "README.md",
     "LICENSE"
   ],

@@ -1,5 +1,6 @@
 import type { WebSearchProvider, SearchResult } from "./types.js";
 import { warnIfError } from "../utils/warn.js";
+import { htmlToText } from "../utils/htmlText.js";
 
 /**
  * DuckDuckGo HTML search provider — free, no API key required.
@@ -7,7 +8,7 @@ import { warnIfError } from "../utils/warn.js";
  * Uses the HTML endpoint (html.duckduckgo.com/html/) and parses the results
  * from the returned HTML. This is the default search provider.
  *
- * Rate limiting: built-in 500ms delay between requests.
+ * Rate limiting: one request per second.
  * Timeout: 10s per request (SEC-07).
  */
 
@@ -28,16 +29,17 @@ function rotateUserAgent(): string {
 
 export class DuckDuckGoProvider implements WebSearchProvider {
   kind = "duckduckgo" as const;
-  private lastRequestTime = 0;
-  private readonly minDelayMs = 500;
+  blocked = false;
+  private nextSlot = 0;
+  private readonly minDelayMs = 1000;
 
   async search(query: string, maxResults = 5): Promise<SearchResult[]> {
-    const now = Date.now();
-    const elapsed = now - this.lastRequestTime;
-    if (elapsed < this.minDelayMs) {
-      await sleep(this.minDelayMs - elapsed);
-    }
-    this.lastRequestTime = Date.now();
+    // Reserve a slot before waiting, so concurrent callers queue up instead of bursting.
+    const slot = Math.max(Date.now(), this.nextSlot);
+    this.nextSlot = slot + this.minDelayMs;
+    if (slot > Date.now()) await sleep(slot - Date.now());
+    // Once refused, asking again only prolongs the block.
+    if (this.blocked) return [];
 
     const userAgent = rotateUserAgent();
     try {
@@ -58,7 +60,8 @@ export class DuckDuckGoProvider implements WebSearchProvider {
       });
       clearTimeout(timer);
 
-      if (!response.ok) {
+      // DuckDuckGo answers 202 with a challenge page when it rate-limits: not an empty result.
+      if (!response.ok || response.status === 202) {
         throw new Error(`DuckDuckGo returned ${response.status}`);
       }
 
@@ -66,8 +69,8 @@ export class DuckDuckGoProvider implements WebSearchProvider {
       return parseDuckDuckGoHtml(html, maxResults);
     } catch (err: any) {
       // DDG failed or was rate-limited. Return empty; the orchestrator still
-      // gathers evidence from the reliable API providers (GitHub, Hacker News,
-      // Product Hunt, or Serper when a key is set).
+      // gathers evidence from the API providers and reports this source as blocked.
+      this.blocked = true;
       warnIfError(`duckDuckGo: search failed for "${query}"`, err);
       return [];
     }
@@ -98,7 +101,7 @@ function parseDuckDuckGoHtml(html: string, maxResults: number): SearchResult[] {
         url = rawUrl;
       }
     }
-    const title = stripHtml(titleHtml).trim();
+    const title = htmlToText(titleHtml).trim();
 
     const snippetStart = linkRegex.lastIndex;
     const remainingHtml = html.slice(snippetStart, snippetStart + 2000);
@@ -106,7 +109,7 @@ function parseDuckDuckGoHtml(html: string, maxResults: number): SearchResult[] {
       /<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>/,
     );
     const snippet = snippetMatch
-      ? stripHtml(snippetMatch[1]).trim()
+      ? htmlToText(snippetMatch[1]).trim()
       : "";
 
     if (title && url) {
@@ -115,19 +118,6 @@ function parseDuckDuckGoHtml(html: string, maxResults: number): SearchResult[] {
   }
 
   return results;
-}
-
-function stripHtml(s: string): string {
-  return s
-    .replace(/<[^>]*>/g, "")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 function sleep(ms: number): Promise<void> {

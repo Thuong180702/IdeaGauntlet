@@ -4,6 +4,7 @@ import { founderFromOptions } from "../../core/founderContext.js";
 import { resolveCliProvider } from "../context.js";
 import { printNextSteps } from "../welcome.js";
 import { runCourtEngine } from "../../engines/courtEngine.js";
+import { assertAnalysisProduced } from "../../core/analysisError.js";
 import { buildReport } from "../../core/report.js";
 import { safeWriteOutput } from "../../utils/safeWrite.js";
 import { saveReport } from "../../history/historyStore.js";
@@ -40,6 +41,7 @@ export async function courtCommand(
   try {
     const enableSearch = !options.noSearch;
     const report = await runCourtEngine(idea, provider, { enableSearch, customRoles });
+    assertAnalysisProduced(report);
     report.markdown = buildReport(report);
 
     if (options.save) {

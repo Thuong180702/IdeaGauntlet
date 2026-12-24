@@ -19,6 +19,9 @@ export { runUserInterviewEngine, formatUserInterviewReport } from "./engines/use
 export { runPitchGenerator, formatPitchDeckReport } from "./engines/pitchGenerator.js";
 export { runEvolutionCoach, formatIdeaEvolutionReport } from "./engines/evolutionCoach.js";
 export { runComplianceScanner, formatComplianceReport } from "./engines/complianceScanner.js";
+export { performResearch } from "./search/searchOrchestrator.js";
+export { checkFacts, formatFactCheck } from "./core/factCheck.js";
+export type { FactCheckResult, FactCheckItem } from "./core/factCheck.js";
 export { runGauntlet } from "./core/runGauntlet.js";
 export { buildReport } from "./core/report.js";
 export { calculateScores, medianScore, overallScore, formatScores } from "./core/scoring.js";

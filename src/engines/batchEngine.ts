@@ -1,4 +1,5 @@
 import type { LLMProvider, IdeaInput, GauntletReport, GauntletMode } from "../core/types.js";
+import { assertAnalysisProduced } from "../core/analysisError.js";
 import { buildReport } from "../core/report.js";
 import { runImmuneEngine } from "./immuneEngine.js";
 import { runCourtEngine } from "./courtEngine.js";
@@ -66,6 +67,7 @@ export async function runBatchEngine(
           report = await runImmuneEngine(idea, provider, { enableSearch });
           break;
       }
+      assertAnalysisProduced(report);
       report.markdown = buildReport(report);
       return { idea: idea.idea, report };
     } catch (err: any) {

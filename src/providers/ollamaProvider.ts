@@ -75,6 +75,7 @@ export class OllamaProvider implements LLMProvider {
             continue;
           }
           clearTimeout(activeTimeoutId);
+          attempt = retryCfg.maxRetries; // Not retryable (e.g. bad key): stop the catch below from trying again.
           throw new Error(`Ollama returned ${response.status}: ${text}`);
         }
 

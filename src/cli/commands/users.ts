@@ -3,6 +3,7 @@ import { parseIdeaInput, normalizeOptions } from "../../utils/parseInput.js";
 import { founderFromOptions } from "../../core/founderContext.js";
 import { resolveCliProvider } from "../context.js";
 import { runUserLab } from "../../engines/syntheticUserLab.js";
+import { assertAnalysisProduced } from "../../core/analysisError.js";
 import { buildReport } from "../../core/report.js";
 import { safeWriteOutput } from "../../utils/safeWrite.js";
 import { saveReport } from "../../history/historyStore.js";
@@ -28,6 +29,7 @@ export async function usersCommand(
   try {
     const enableSearch = !options.noSearch;
     const report = await runUserLab(idea, provider, count, { enableSearch });
+    assertAnalysisProduced(report);
     report.markdown = buildReport(report);
 
     if (options.save) {

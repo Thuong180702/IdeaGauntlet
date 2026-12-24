@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { createHash } from "node:crypto";
 import { globalSetup } from "../../src/setup/globalSetup.js";
 
 let testDir: string;
@@ -45,25 +46,23 @@ describe("globalSetup install", () => {
     const result = await globalSetup({ mode: "install", force: false, flags: {} });
     expect(result.errors).toEqual([]);
 
-    // Claude files should exist (including new assumptions skill)
-    expect(existsSync(join(claudeDir, "skills", "gauntlet-quick", "SKILL.md"))).toBe(true);
-    expect(existsSync(join(claudeDir, "skills", "gauntlet-assumptions", "SKILL.md"))).toBe(true);
+    // Claude files should exist 
+    expect(existsSync(join(claudeDir, "skills", "gauntlet", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(claudeDir, "skills", "gauntlet", "references", "court.md"))).toBe(true);
     expect(existsSync(join(claudeDir, "agents", "market-skeptic.md"))).toBe(true);
-    expect(existsSync(join(claudeDir, "commands", "gauntlet-quick.md"))).toBe(true);
-    expect(existsSync(join(claudeDir, "commands", "gauntlet-assumptions.md"))).toBe(true);
 
     // Codex files (flat config.toml, NOT nested .codex/.codex/config.toml, plus skills)
     expect(existsSync(join(codexDir, "AGENTS.md"))).toBe(true);
     expect(existsSync(join(codexDir, "config.toml"))).toBe(true);
     expect(existsSync(join(codexDir, ".codex", "config.toml"))).toBe(false);
-    expect(existsSync(join(codexDir, "skills", "gauntlet-assumptions", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(codexDir, "skills", "gauntlet", "SKILL.md"))).toBe(true);
 
     // Cursor files
     expect(existsSync(join(cursorDir, "rules", "idea-gauntlet-quick.mdc"))).toBe(true);
 
     // Antigravity plugin bundle
     expect(existsSync(join(antigravityDir, "plugins", "idea-gauntlet", "plugin.json"))).toBe(true);
-    expect(existsSync(join(antigravityDir, "plugins", "idea-gauntlet", "skills", "gauntlet-court", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(antigravityDir, "plugins", "idea-gauntlet", "skills", "gauntlet", "SKILL.md"))).toBe(true);
 
     // MCP standalone
     expect(existsSync(join(configHome, "mcp-config.json"))).toBe(true);
@@ -81,6 +80,36 @@ describe("globalSetup install", () => {
     expect(result2.errors).toEqual([]);
     expect(result2.alreadyInstalled).toBeGreaterThan(0);
     expect(result2.created).toBe(0);
+  });
+
+  it("removes files an older version installed, but keeps ones the user edited", async () => {
+    await globalSetup({ mode: "install", force: false, flags: {} });
+    const manifestPath = join(configHome, "install-manifest.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
+    const sha256 = createHash("sha256").update("old skill").digest("hex");
+    const old = join(claudeDir, "skills", "gauntlet-quick", "SKILL.md");
+    const edited = join(claudeDir, "skills", "gauntlet-court", "SKILL.md");
+    for (const path of [old, edited]) {
+      mkdirSync(join(path, ".."), { recursive: true });
+      manifest.entries.push({ tool: "claude", kind: "file", path, mode: "copy", sha256 });
+    }
+    writeFileSync(old, "old skill");
+    writeFileSync(edited, "my own notes");
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+
+    const result = await globalSetup({ mode: "install", force: false, flags: {} });
+    expect(existsSync(join(old, ".."))).toBe(false);
+    expect(readFileSync(edited, "utf-8")).toBe("my own notes");
+    expect(result.removed).toBe(1);
+    // Still tracked, so uninstall can report it.
+    expect(readFileSync(manifestPath, "utf-8")).toContain("gauntlet-court");
+  });
+
+  it("does not remove files of a tool that is not detected this time", async () => {
+    await globalSetup({ mode: "install", force: false, flags: {} });
+    process.env.IDEAGAUNTLET_CODEX_DIR = join(testDir, "gone");
+    await globalSetup({ mode: "install", force: false, flags: {} });
+    expect(existsSync(join(codexDir, "skills", "gauntlet", "SKILL.md"))).toBe(true);
   });
 
   it("skips tools that are not detected", async () => {
@@ -111,14 +140,14 @@ describe("globalSetup uninstall", () => {
     await globalSetup({ mode: "install", force: false, flags: {} });
 
     // Verify files exist before uninstall
-    expect(existsSync(join(claudeDir, "skills", "gauntlet-quick", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(claudeDir, "skills", "gauntlet", "SKILL.md"))).toBe(true);
 
     const result = await globalSetup({ mode: "remove", force: false, flags: {} });
     expect(result.errors).toEqual([]);
     expect(result.removed).toBeGreaterThan(0);
 
     // Verify files are gone
-    expect(existsSync(join(claudeDir, "skills", "gauntlet-quick", "SKILL.md"))).toBe(false);
+    expect(existsSync(join(claudeDir, "skills", "gauntlet", "SKILL.md"))).toBe(false);
 
     // Manifest should be gone
     expect(existsSync(join(configHome, "install-manifest.json"))).toBe(false);
@@ -126,7 +155,7 @@ describe("globalSetup uninstall", () => {
 
   it("does not remove modified files without --force", async () => {
     await globalSetup({ mode: "install", force: false, flags: {} });
-    const filePath = join(claudeDir, "skills", "gauntlet-quick", "SKILL.md");
+    const filePath = join(claudeDir, "skills", "gauntlet", "SKILL.md");
     // Modify the file
     writeFileSync(filePath, "modified content", "utf-8");
 

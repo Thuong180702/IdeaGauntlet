@@ -21,6 +21,7 @@ import { runEvolutionCoach, formatIdeaEvolutionReport } from "../engines/evoluti
 import { runComplianceScanner, formatComplianceReport } from "../engines/complianceScanner.js";
 import { runAssumptionLedger, formatAssumptionLedger } from "../engines/assumptionLedger.js";
 import { performResearch } from "../search/searchOrchestrator.js";
+import { checkFacts, formatFactCheck } from "../core/factCheck.js";
 import { resolveProvider } from "../providers/providerUtils.js";
 import { OpenAICompatibleProvider } from "../providers/openaiCompatibleProvider.js";
 import { mcpToolDescriptions } from "../workflows/formatters/formatForMcpDescription.js";
@@ -90,6 +91,18 @@ function requireProvider(): LLMProvider {
 
 export async function handleToolCall(name: string, args: any): Promise<any> {
   switch (name) {
+    // These two need no provider: the calling model does the reasoning.
+    case "research_idea": {
+      if (!args.idea) throw new Error(t("mcp.idea_required"));
+      const brief = await performResearch({ idea: args.idea }, "quick", { queries: args.queries, urls: args.urls });
+      return { type: "text", text: brief.summary };
+    }
+
+    case "verify_report": {
+      if (!args.markdown) throw new Error("markdown is required: pass the full report text.");
+      return { type: "text", text: formatFactCheck(await checkFacts(String(args.markdown))) };
+    }
+
     case "quick_critique": {
       if (!args.idea) throw new Error(t("mcp.idea_required"));
       const report = await runImmuneEngine({ idea: args.idea, founder: founderArg(args) }, requireProvider());
@@ -381,6 +394,24 @@ export async function handleToolCall(name: string, args: any): Promise<any> {
 }
 
 export const toolDefinitions = [
+  {
+    name: "research_idea",
+    description: "Gather real facts about a product idea: competitor prices from their own sites, App Store ratings, verbatim user comments, each with a URL. No API key needed. Call before judging an idea.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        idea: { type: "string" },
+        queries: { type: "array", items: { type: "string" }, description: "Up to 5 short keyword queries (2-4 words each)" },
+        urls: { type: "array", items: { type: "string" }, description: "Competitor sites or source pages to read" },
+      },
+      required: ["idea"],
+    },
+  },
+  {
+    name: "verify_report",
+    description: "Fact-check a Markdown report: re-opens every cited URL and reports numbers or quotes that are not on the page. No API key needed. Call before showing a report to the user, then correct what it flags.",
+    inputSchema: { type: "object", properties: { markdown: { type: "string" } }, required: ["markdown"] },
+  },
   {
     name: "quick_critique",
     description: mcpToolDescriptions().quick_critique,

@@ -1,6 +1,7 @@
 /**
  * F-05/P3-12: Ensemble CLI command — run same idea through 2+ providers.
  */
+import { AnalysisFailedError } from "../../core/analysisError.js";
 import { OpenAICompatibleProvider } from "../../providers/openaiCompatibleProvider.js";
 import { runEnsemble, formatEnsembleResult } from "../../engines/ensembleEngine.js";
 import { safeWriteOutput } from "../../utils/safeWrite.js";
@@ -60,6 +61,8 @@ export async function ensembleCommand(ideaArg: string, rawOptions: Record<string
     founder: founderFromOptions(options),
     enableSearch: options.noSearch ? false : true,
   });
+
+  if (result.reports.length === 0) throw new AnalysisFailedError("The ensemble analysis", "every model failed (see warnings above)");
 
   const output = formatEnsembleResult(result);
   const outputFile = options.output as string | undefined;

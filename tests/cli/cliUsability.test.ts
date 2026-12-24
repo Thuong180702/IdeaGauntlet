@@ -4,7 +4,9 @@
  * via tsx so it does not depend on a prior build.
  */
 import { describe, it, expect } from "vitest";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -89,5 +91,34 @@ describe("CLI usability", () => {
     const r = run(["gtm", "-"], { env: { IDEAGAUNTLET_API_KEY: "test-key" } });
     expect(r.code).toBe(1);
     expect(r.stderr).toContain("Stdin was empty");
+  }, 40_000);
+
+  it("exits 1 without a report when the model rejects every call", async () => {
+    const server = createServer((_req, res) => { res.writeHead(401); res.end("bad key"); });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const env = {
+      ...process.env,
+      IDEAGAUNTLET_API_KEY: "test-key",
+      IDEAGAUNTLET_BASE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+      IDEAGAUNTLET_MODEL: "x",
+    };
+    const runAsync = (args: string[]) => new Promise<{ code: number | null; stdout: string; stderr: string }>((done) => {
+      const child = spawn(process.execPath, [TSX, ENTRY, ...args], { cwd: CWD, env });
+      let stdout = "", stderr = "";
+      child.stdout.on("data", (d) => (stdout += d));
+      child.stderr.on("data", (d) => (stderr += d));
+      child.on("close", (code) => done({ code, stdout, stderr }));
+    });
+    try {
+      const commands = [["quick", "an idea"], ["court", "an idea"], ["users", "an idea"], ["mvp", "an idea"], ["compare", "idea a", "idea b"], ["ensemble", "an idea", "--models", "a,b"]];
+      const results = await Promise.all(commands.map((c) => runAsync([...c, "--no-search"])));
+      results.forEach((r, i) => {
+        expect(r.code, commands[i][0]).toBe(1);
+        expect(r.stdout, commands[i][0]).toBe("");
+        expect(r.stderr, commands[i][0]).toContain("could not be produced");
+      });
+    } finally {
+      server.close();
+    }
   }, 40_000);
 });

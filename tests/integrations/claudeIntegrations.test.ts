@@ -1,8 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { generateClaudeMd } from "../../src/integrations/claude/generateClaudeMd.js";
-import { generateClaudeSkills } from "../../src/integrations/claude/generateSkills.js";
 import { generateClaudeAgents } from "../../src/integrations/claude/generateAgents.js";
-import { generateClaudeCommands } from "../../src/integrations/claude/generateCommands.js";
 
 describe("Claude integration files", () => {
   describe("generateClaudeMd", () => {
@@ -32,35 +30,6 @@ describe("Claude integration files", () => {
     });
   });
 
-  describe("generateClaudeSkills", () => {
-    const files = generateClaudeSkills();
-
-    it("all skills include the agent-native preamble", () => {
-      for (const file of files) {
-        expect(file.content).toContain("Do not run the `idea-gauntlet` CLI first");
-      }
-    });
-
-    it("court skill includes all 7 roles", () => {
-      const courtSkill = files.find((f) => f.path.includes("gauntlet-court"));
-      expect(courtSkill).toBeDefined();
-      expect(courtSkill!.content).toContain("Market Skeptic");
-      expect(courtSkill!.content).toContain("Distribution Skeptic");
-      expect(courtSkill!.content).toContain("Product Skeptic");
-      expect(courtSkill!.content).toContain("Technical Skeptic");
-      expect(courtSkill!.content).toContain("Business Defender");
-      expect(courtSkill!.content).toContain("User Advocate");
-      expect(courtSkill!.content).toContain("Judge");
-    });
-
-    it("quick skill includes required headings", () => {
-      const quickSkill = files.find((f) => f.path.includes("gauntlet-quick"));
-      expect(quickSkill).toBeDefined();
-      expect(quickSkill!.content).toContain("One-Line Verdict");
-      expect(quickSkill!.content).toContain("Top 5 Risks");
-    });
-  });
-
   describe("generateClaudeAgents", () => {
     const files = generateClaudeAgents();
 
@@ -87,29 +56,6 @@ describe("Claude integration files", () => {
         expect(file.content).toMatch(/^---\nname: [a-z0-9-]+\ndescription: ".+"\nmodel: sonnet\n---\n/);
         expect(file.content).not.toContain("instructions: |");
       }
-    });
-  });
-
-  describe("generateClaudeCommands", () => {
-    const files = generateClaudeCommands();
-
-    it("all commands include the agent-native preamble", () => {
-      for (const file of files) {
-        expect(file.content).toContain("Do not run the `idea-gauntlet` CLI first");
-      }
-    });
-
-    it("includes compare and assumptions commands", () => {
-      const compareCmd = files.find((f) => f.path.includes("gauntlet-compare"));
-      const assumptionsCmd = files.find((f) => f.path.includes("gauntlet-assumptions"));
-      expect(compareCmd).toBeDefined();
-      expect(assumptionsCmd).toBeDefined();
-    });
-
-    it("court command includes research layer note", () => {
-      const courtCmd = files.find((f) => f.path.includes("gauntlet-court"));
-      expect(courtCmd).toBeDefined();
-      expect(courtCmd!.content).toContain("evidence scan");
     });
   });
 });

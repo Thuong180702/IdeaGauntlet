@@ -93,6 +93,7 @@ ${IDEA_INJECTION_SYSTEM}`;
   let enhancedUsers: EnhancedPersona[] = [];
   let synthesis: UserSynthesis | undefined;
   let scores: Scorecard | undefined;
+  let failureReason: string | undefined;
 
   try {
     const response = await provider.complete(userMessage, {
@@ -168,7 +169,9 @@ ${IDEA_INJECTION_SYSTEM}`;
     warnIfError("syntheticUserLab: LLM response failed", err);
     users = [];
     enhancedUsers = [];
-    warnings.push("LLM response failed — report contains empty personas.");
+    scores = undefined;
+    failureReason = err?.message || String(err);
+    warnings.push(`LLM response failed (${failureReason}) — no personas were produced.`);
   }
 
   // Compute a meaningful verdict from the scorecard (not always "unclear").
@@ -190,6 +193,7 @@ ${IDEA_INJECTION_SYSTEM}`;
     ),
     webResearch: research,
     partial: warnings.length > 0 || undefined,
+    failureReason,
     warnings: warnings.length > 0 ? warnings : undefined,
     markdown: "",
   };

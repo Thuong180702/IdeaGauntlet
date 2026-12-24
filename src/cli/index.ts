@@ -416,6 +416,28 @@ providerOptions(
   );
 });
 
+// Facts and fact-checking: no model, no API key. The agent skill is built on these.
+cli.command("research <idea>", "Gather real prices, app ratings and user quotes with links (no API key)")
+  .option("--query <text>", "Search this instead of guessed keywords; 2-4 words, repeatable")
+  .option("--url <url>", "Read this page (e.g. a competitor's site) and its pricing page; repeatable")
+  .option("--market <market>", "Target market description")
+  .option("--json", "Output JSON")
+  .option("-o, --output <file>", "Write to file")
+  .action((idea: string, options: Record<string, unknown>) =>
+    import("./commands/keyless.js").then(({ researchCommand }) => researchCommand(idea, options)));
+
+cli.command("verify <report>", "Re-open every cited page and check the numbers and quotes are on it (no API key)")
+  .option("--json", "Output JSON")
+  .option("-o, --output <file>", "Write to file")
+  .action((file: string, options: Record<string, unknown>) =>
+    import("./commands/keyless.js").then(({ verifyCommand }) => verifyCommand(file, options)));
+
+cli.command("card <verdict>", "Draw a shareable PNG from a verdict JSON file (no API key)")
+  .option("--report <file>", "Fact-check this report and stamp the result on the card")
+  .option("-o, --output <file>", "Output .png or .html (default: idea-card.png)")
+  .action((file: string, options: Record<string, unknown>) =>
+    import("./commands/keyless.js").then(({ cardCommand }) => cardCommand(file, options)));
+
 import { checkForUpdate, formatCliUpdateBanner } from "../utils/updateChecker.js";
 
 // Unknown command: say so (cac is silent by default) and suggest the closest match.

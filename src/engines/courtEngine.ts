@@ -83,6 +83,9 @@ export async function runCourtEngine(
   // The Business Defender opens first and builds the STEELMAN (strongest,
   // fairest version of the idea). Skeptics then attack that steelman rather
   // than a strawman. Remaining roles run rate-limited-parallel.
+  let openingsDelivered = 0;
+  let openingError: unknown;
+  let failureReason: string | undefined;
   const runOpening = async (role: RoleDefinition, steelman?: string) => {
     try {
       const { system, user } = buildOpeningPrompt(role, idea, research, {
@@ -90,9 +93,11 @@ export async function runCourtEngine(
         steelman,
       });
       const response = await provider.complete(user, { system, temperature: 0.5, maxTokens: 1024 });
+      openingsDelivered++;
       return { roleId: role.id, roleName: role.name, argument: response.trim() };
     } catch (err: any) {
       warnIfError(`courtEngine: opening statement from ${role.name} failed`, err);
+      openingError = err;
       return { roleId: role.id, roleName: role.name, argument: `[${role.name} could not present opening statement]` };
     }
   };
@@ -123,10 +128,14 @@ export async function runCourtEngine(
     .map((r) => openingById.get(r.id))
     .filter((o): o is { roleId: string; roleName: string; argument: string } => Boolean(o));
 
+  // With no arguments on record, further calls would only repeat the same failure.
+  const hasArguments = openingsDelivered > 0;
+
   // ─── Phase 2: Cross-Examination (single call) ───────────────────
   courtProgress("Phase 2/4: Cross-examination");
   let crossExam: { keyConflicts: any[]; openQuestions: string[] };
   try {
+    if (!hasArguments) throw openingError;
     const { system, user } = buildCrossExaminationPrompt(openings, idea);
     const crossResponse = await provider.complete(user, {
       system,
@@ -148,7 +157,7 @@ export async function runCourtEngine(
   // Include skeptics, defenders, and user-perspective roles in rebuttals
   // (all three stances have strong reason to respond to cross-examination).
   const rebuttalRoles = roles.filter(
-    (r) => r.stance === "skeptic" || r.stance === "defender" || r.stance === "user",
+    (r) => hasArguments && (r.stance === "skeptic" || r.stance === "defender" || r.stance === "user"),
   );
   courtProgress(`Phase 3/4: Rebuttals (${rebuttalRoles.length} roles)`);
 
@@ -184,6 +193,7 @@ export async function runCourtEngine(
   let brutalTakeaway: string | undefined;
 
   try {
+    if (!hasArguments) throw openingError;
     const { system, user } = buildVerdictPrompt(
       openings,
       crossExam,
@@ -240,6 +250,8 @@ export async function runCourtEngine(
     // Fallback — construct minimal debate from openings + rebuttals
     warnIfError("courtEngine: verdict synthesis failed", err);
     warnings.push("Verdict synthesis failed — report contains partial debate only.");
+    // No argument was ever made and there is no verdict: nothing was produced.
+    if (!hasArguments) failureReason = err?.message || String(err);
     for (const o of openings) {
       transcript.push({ role: o.roleName, argument: o.argument });
     }
@@ -267,6 +279,9 @@ export async function runCourtEngine(
 
   // W-04: Build Scorecard from scoresDetailed for quantitative comparison.
   const courtScores = buildCourtScorecard(courtDebate.scoresDetailed);
+  const unassessed = courtScores
+    ? (Object.keys(courtScores) as (keyof Scorecard)[]).filter((dim) => courtScores[dim] === 0)
+    : [];
 
   // Court reaches its scores through debate rather than a single rubric call,
   // but the honesty requirement is the same: the judge's citations are checked
@@ -284,6 +299,7 @@ export async function runCourtEngine(
     input: idea,
     verdict: reportVerdict,
     scores: courtScores,
+    unassessedDimensions: unassessed.length > 0 ? unassessed : undefined,
     scoreRubric: courtRubric,
     calibration: courtScores ? calibration : undefined,
     court: {
@@ -295,6 +311,7 @@ export async function runCourtEngine(
     brutalTakeaway,
     webResearch: research,
     partial: warnings.length > 0 || undefined,
+    failureReason,
     warnings: warnings.length > 0 ? warnings : undefined,
     markdown: "",
   };
@@ -382,7 +399,8 @@ function buildCourtRubric(
 /**
  * W-04: Build a Scorecard from courtDebate.scoresDetailed.
  * Maps LLM-provided dimension names to Scorecard keys, clamps to 1-10.
- * Returns undefined if no scores found.
+ * Dimensions the judge did not score stay 0 (outside the 1-10 scale) and are
+ * reported as unassessed. Returns undefined if no scores found.
  */
 function buildCourtScorecard(
   scoresDetailed: Array<{ dimension: string; score: number }>,
@@ -393,8 +411,8 @@ function buildCourtScorecard(
   const map = COURT_DIMENSION_MAP;
 
   const scorecard: Scorecard = {
-    clarity: 5, pain: 5, differentiation: 5,
-    buildability: 5, distribution: 5, monetization: 5, evidence: 5,
+    clarity: 0, pain: 0, differentiation: 0,
+    buildability: 0, distribution: 0, monetization: 0, evidence: 0,
   };
 
   let found = 0;

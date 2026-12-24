@@ -24,5 +24,7 @@ export function normalizeOptions<T extends Record<string, unknown>>(opts: T): T 
     const camelKey = key.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
     result[camelKey] = value;
   }
+  // cac exposes `--no-search` as `search: false`; commands read `noSearch`.
+  if (result.search === false) result.noSearch = true;
   return result as T;
 }

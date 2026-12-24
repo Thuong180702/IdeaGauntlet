@@ -1,4 +1,4 @@
-import type { GauntletReport } from "../core/types.js";
+import type { GauntletReport, Scorecard } from "../core/types.js";
 import { buildReport } from "../core/report.js";
 import { generateRadarChart } from "./radarChart.js";
 import { generateMvpFlowchart, generateCourtMindmap, generateCompetitorGraph, generateNicheMindmap } from "./mermaidDiagram.js";
@@ -22,15 +22,7 @@ export function generateHtmlReport(report: GauntletReport): string {
   }
 
   // Resolve scores card
-  const scores = report.scores ?? (report.quickReport?.quickScores) ?? (report.courtDebate?.scoresDetailed ? {
-    clarity: report.courtDebate.scoresDetailed.find(s => s.dimension.toLowerCase().includes("clarity"))?.score ?? 5,
-    pain: report.courtDebate.scoresDetailed.find(s => s.dimension.toLowerCase().includes("pain"))?.score ?? 5,
-    differentiation: report.courtDebate.scoresDetailed.find(s => s.dimension.toLowerCase().includes("different"))?.score ?? 5,
-    buildability: report.courtDebate.scoresDetailed.find(s => s.dimension.toLowerCase().includes("build"))?.score ?? 5,
-    distribution: report.courtDebate.scoresDetailed.find(s => s.dimension.toLowerCase().includes("dist"))?.score ?? 5,
-    monetization: report.courtDebate.scoresDetailed.find(s => s.dimension.toLowerCase().includes("monet"))?.score ?? 5,
-    evidence: report.courtDebate.scoresDetailed.find(s => s.dimension.toLowerCase().includes("evid"))?.score ?? 5,
-  } : undefined);
+  const scores = report.scores;
 
   let radarSvg = "";
   if (scores) {
@@ -232,7 +224,7 @@ export function generateHtmlReport(report: GauntletReport): string {
   parts.push("        <div class=\"card\">");
   parts.push("          <h2>Diagnostics Calibration</h2>");
   if (scores) {
-    parts.push(renderScorecardBars(scores));
+    parts.push(renderScorecardBars(scores, report.unassessedDimensions));
   } else {
     parts.push("          <p style=\"color:var(--text-dim)\">No diagnostic score details available for this report.</p>");
   }
@@ -481,8 +473,8 @@ function getSaturationColor(level?: string): string {
   }
 }
 
-function renderScorecardBars(scores: any): string {
-  const dimensions = [
+function renderScorecardBars(scores: Scorecard, unassessed: (keyof Scorecard)[] = []): string {
+  const dimensions: Array<{ key: keyof Scorecard; label: string; desc: string }> = [
     { key: "clarity", label: "Clarity", desc: "Is the idea specific and understandable?" },
     { key: "pain", label: "Pain", desc: "Is there a real painful problem?" },
     { key: "differentiation", label: "Differentiation", desc: "Is the approach meaningfully different?" },
@@ -493,7 +485,8 @@ function renderScorecardBars(scores: any): string {
   ];
 
   const items = dimensions.map(d => {
-    const val = scores[d.key] ?? 5;
+    const assessed = !unassessed.includes(d.key);
+    const val = assessed ? scores[d.key] : 0;
     let fillStyle = "linear-gradient(90deg, #6366f1, #818cf8)";
     if (val >= 8) fillStyle = "linear-gradient(90deg, #10b981, #34d399)";
     else if (val <= 4) fillStyle = "linear-gradient(90deg, #f59e0b, #ef4444)";
@@ -502,7 +495,7 @@ function renderScorecardBars(scores: any): string {
       <div class="score-item">
         <div class="score-info">
           <span>${d.label}</span>
-          <span>${val}/10</span>
+          <span>${assessed ? `${val}/10` : "not assessed"}</span>
         </div>
         <div class="score-bar-bg">
           <div class="score-bar-fill" style="width: ${val * 10}%; background: ${fillStyle}"></div>

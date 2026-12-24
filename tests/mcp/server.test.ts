@@ -26,7 +26,7 @@ describe("MCP server", () => {
     expect(names).toContain("evolve_idea");
     expect(names).toContain("scan_compliance");
     expect(names).toContain("build_assumption_ledger");
-    expect(toolDefinitions.length).toBe(20);
+    expect(toolDefinitions.length).toBe(22);
   });
 
   it("court tool description mentions roles", () => {

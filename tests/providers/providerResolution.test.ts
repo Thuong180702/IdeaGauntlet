@@ -111,21 +111,4 @@ describe("repository native plugin manifests & root skills", () => {
     expect(market.plugins[0].name).toBe("idea-gauntlet");
     expect(market.plugins[0].source).toBe("./");
   });
-
-  it("ships all 6 SKILL.md files under skills/", () => {
-    const expected = [
-      "gauntlet-quick",
-      "gauntlet-court",
-      "gauntlet-assumptions",
-      "gauntlet-users",
-      "gauntlet-mvp",
-      "gauntlet-compare",
-    ];
-    for (const name of expected) {
-      const skillPath = resolve(repoRoot, "skills", name, "SKILL.md");
-      expect(existsSync(skillPath)).toBe(true);
-      const text = readFileSync(skillPath, "utf-8");
-      expect(text).toContain(`name: ${name}`);
-    }
-  });
 });

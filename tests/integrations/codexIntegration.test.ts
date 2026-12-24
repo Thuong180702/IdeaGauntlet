@@ -77,9 +77,6 @@ describe("Codex integration", () => {
     const configToml = files.find((f) => f.path === ".codex/config.toml");
     expect(configToml).toBeDefined();
     expect(configToml!.content).not.toContain("skeptic = { definition =");
-    const quickSkill = files.find((f) => f.path === ".codex/skills/gauntlet-quick/SKILL.md");
-    const assumptionsSkill = files.find((f) => f.path === ".codex/skills/gauntlet-assumptions/SKILL.md");
-    expect(quickSkill).toBeDefined();
-    expect(assumptionsSkill).toBeDefined();
+    expect(files.some((f) => f.path === ".codex/skills/gauntlet/SKILL.md")).toBe(true);
   });
 });

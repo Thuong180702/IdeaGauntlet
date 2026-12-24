@@ -62,7 +62,14 @@ Two invariants follow from this and must not be relaxed:
 - **No placeholder analysis.** When a model call fails or returns nothing usable, an
   engine must throw `AnalysisFailedError` (deep dives) or mark the report `partial`
   (quick/court/users/mvp) — never return a hard-coded result that reads like a finding.
+  When a core mode produced nothing at all it also sets `failureReason`, and callers run
+  `assertAnalysisProduced`. Dimensions the model did not score go in `unassessedDimensions`.
   Use `requireAnalysis` for the fields a result cannot exist without.
+- **A blocked source is not an empty market.** Search providers set `blocked`; the brief
+  reports it per source. Never infer competitors, gaps, features or weaknesses from
+  keyword matches: list what a page states, with its URL, or say it was not found.
+- **`skills/gauntlet/` is the only copy of the skill.** Plugins read it from the repo and
+  `install` copies it from the npm package. Edit the Markdown, not a generator.
 - **Founder context is feasibility, not evidence.** Every engine receives the founder's
   stated resources by passing the whole `IdeaInput` to `buildSafeUserMessage` /
   `wrapIdeaWithContext` (never `idea.idea` alone). It is fenced as data, shapes what is
@@ -77,6 +84,14 @@ Two invariants follow from this and must not be relaxed:
 - Never log API keys or persist provider secrets.
 
 ## Supported commands
+
+Facts and fact-checking (no model, no API key; the agent skill is built on these):
+
+```bash
+idea-gauntlet research "your idea" --query "short keywords" --url https://competitor.com
+idea-gauntlet verify report.md
+idea-gauntlet card verdict.json --report report.md -o card.png
+```
 
 Core analysis:
 
@@ -136,17 +151,17 @@ Use the current single-package structure:
 ```txt
 src/
   analysis/     synthetic score-benchmark reference set (labelled non-real, used by `interactive` /benchmark)
-  cli/          cac CLI commands (quick, court, users, mvp, compare, batch, serve, doctor, history, team, trend, interactive, install, uninstall, status, templates, ensemble, gtm, compete, revenue, founder, interview, pitch, evolve, compliance, assumptions) + context (shared provider/onboarding/--lang resolution — every analysis command must use `resolveCliProvider`), welcome (getting-started, did-you-mean, next steps)
-  core/         shared types, report builder, scoring, provenance (score-basis verification), founderContext (resources → prompt block), analysisError (loud failure), dispatch, workflowConfig, teamReview, templates, i18n, runGauntlet, verdictMapping
+  cli/          cac CLI commands (quick, court, users, mvp, compare, batch, serve, doctor, history, team, trend, interactive, install, uninstall, status, templates, ensemble, gtm, compete, revenue, founder, interview, pitch, evolve, compliance, assumptions, keyless = research/verify/card) + context (shared provider/onboarding/--lang resolution — every analysis command must use `resolveCliProvider`), welcome (getting-started, did-you-mean, next steps)
+  core/         shared types, report builder, scoring, provenance (score-basis verification), factCheck (re-opens cited pages; plain text matching, no model), founderContext (resources → prompt block), analysisError (loud failure), dispatch, workflowConfig, teamReview, templates, i18n, runGauntlet, verdictMapping
   engines/      mode orchestration (immuneEngine, courtEngine, syntheticUserLab, mvpPlanner, compareEngine, batchEngine, ensembleEngine, trendMonitor, courtPhases, marketSizingEngine, unitEconomicsEngine, antiPatternDetector, gtmEngine, competitiveIntelligenceEngine, revenueModelEngine, founderMarketFitEngine, userInterviewEngine, pitchGenerator, evolutionCoach, complianceScanner, assumptionLedger)
   integrations/ Claude/Cursor/Codex/GitHub generators
   history/      report history store + score delta tracking
   mcp/          MCP server, tools, resources
   providers/    production providers (openaiCompatible, claude, ollama) + providerUtils + languageProvider (`--lang` decorator)
-  search/       web research pipeline (searchOrchestrator, SSRF guard, providers, nicheDetector, competitorAnalyzer, pageFetcher, playwrightFetcher)
+  search/       web research pipeline (searchOrchestrator, SSRF guard, providers, competitorAnalyzer, pageFetcher, playwrightFetcher)
   setup/        onboarding + init wizard
   utils/        promptGuard, jsonRepair, warn, progress, env, safeOutput
-  visualization/ htmlReport, pdfExport, radarChart, mermaidDiagram, reportCard
+  visualization/ htmlReport, pdfExport, radarChart, mermaidDiagram, reportCard, renderPng
   workflows/    workflow definitions (quick, court, users, mvp, compare) + formatters
 ```
 

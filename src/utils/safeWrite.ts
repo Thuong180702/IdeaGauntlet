@@ -13,7 +13,7 @@ export type SafeWriteResult =
  */
 export function safeWriteOutput(
   outputPath: string | undefined,
-  content: string,
+  content: string | Uint8Array,
   label?: string,
 ): SafeWriteResult {
   if (!outputPath) {
@@ -51,7 +51,7 @@ export function safeWriteOutput(
     };
   }
 
-  writeFileSync(resolved, content, "utf-8");
+  writeFileSync(resolved, content);
   console.log(`${label ?? "File"} written to ${outputPath}`);
   return { ok: true, path: resolved };
 }

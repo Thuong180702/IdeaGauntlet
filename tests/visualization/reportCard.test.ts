@@ -21,13 +21,13 @@ function baseReport(over: Partial<GauntletReport> = {}): GauntletReport {
 }
 
 describe("generateReportCard", () => {
-  it("renders verdict, overall score, radar, takeaway and install line", () => {
+  it("itemises every score, then the total, verdict, takeaway and install line", () => {
     const html = generateReportCard(baseReport());
     expect(html).toContain("PROMISING BUT RISKY");
-    expect(html).toContain("/10 overall");
-    expect(html).toContain("<svg"); // radar
+    expect(html).toMatch(/Overall<\/span>.*?\/10/s);
+    expect(html).toMatch(/Distribution<\/span>.*?>3</s);
     expect(html).toContain("selling discipline");
-    expect(html).toContain("npm i -g idea-gauntlet");
+    expect(html).toContain("npx skills add Thuong180702/IdeaGauntlet");
     expect(html).toContain("Retention collapse after week 2");
   });
 
@@ -39,6 +39,14 @@ describe("generateReportCard", () => {
     expect(html).not.toContain("<link");
     expect(html).not.toMatch(/src\s*=\s*["']https?:/);
     expect(html).not.toMatch(/@import|url\(https?:/);
+  });
+
+  it("marks a dimension nobody assessed instead of printing a zero", () => {
+    const html = generateReportCard(baseReport({
+      scores: { clarity: 8, pain: 6, differentiation: 5, buildability: 7, distribution: 3, monetization: 4, evidence: 0 },
+      unassessedDimensions: ["evidence"],
+    }));
+    expect(html).toMatch(/Evidence<\/span>.*?>n\/a</s);
   });
 
   it("escapes HTML in the idea and takeaway (no injection)", () => {
@@ -66,7 +74,7 @@ describe("generateReportCard", () => {
       },
     } as GauntletReport);
     expect(html).toContain("WEAK");
-    expect(html).toContain("<svg");
+    expect(html).toMatch(/Clarity<\/span>.*?>5</s);
     expect(html).toContain("Landing page test");
   });
 });

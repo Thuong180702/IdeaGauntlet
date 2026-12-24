@@ -93,7 +93,7 @@ describe("MVP mode — timeline not always hardcoded", () => {
     expect(report.mvpPlan?.timeline).toBe("10 days");
   });
 
-  it("falls back to default timeline if LLM returns empty", async () => {
+  it("says so when the model gives no timeline instead of inventing one", async () => {
     // Provider that returns MVP response without timeline
     const noTimelineProvider = new StaticProvider();
     const original = noTimelineProvider.complete.bind(noTimelineProvider);
@@ -108,8 +108,8 @@ describe("MVP mode — timeline not always hardcoded", () => {
       return response;
     };
     const report = await runMvpPlanner({ idea: "Test idea" }, noTimelineProvider, { enableSearch: false });
-    // Should fall back to default "14 days"
-    expect(report.mvpPlan?.timeline).toBe("14 days");
+    // The gap is stated, not filled with an invented timeline.
+    expect(report.mvpPlan?.timeline).toBe("Not specified by the model");
   });
 });
 

@@ -47,8 +47,10 @@ export async function runEnsemble(params: {
 
   const reports: GauntletReport[] = [];
   for (const r of results) {
-    if (r.status === "fulfilled") {
+    if (r.status === "fulfilled" && !r.value.failureReason) {
       reports.push(r.value);
+    } else if (r.status === "fulfilled") {
+      warn(`ensemble: Provider failed: ${r.value.failureReason}`);
     } else {
       warn(`ensemble: Provider failed: ${r.reason?.message ?? "unknown"}`);
     }
@@ -135,7 +137,7 @@ export function formatEnsembleResult(result: EnsembleResult): string {
       const score = result.aggregateScores[dim];
       const disagree = result.disagreement[dim] ?? 0;
       const warn = disagree >= 3 ? " ⚠️" : "";
-      lines.push(`| ${dim} | ${score}/10 | ${disagree}${warn} |`);
+      lines.push(`| ${dim} | ${score ? `${score}/10` : "—"} | ${disagree}${warn} |`);
     }
     lines.push("");
   }
@@ -157,7 +159,9 @@ export function formatEnsembleResult(result: EnsembleResult): string {
     const r = result.reports[i];
     lines.push(`### Model ${i + 1}: ${r.verdict}`);
     if (r.scores) {
-      lines.push(`Scores: clarity=${r.scores.clarity}, pain=${r.scores.pain}, diff=${r.scores.differentiation}, build=${r.scores.buildability}, dist=${r.scores.distribution}, monet=${r.scores.monetization}, ev=${r.scores.evidence}`);
+      const n = (v: number) => v || "n/a"; // 0 = not assessed
+      const x = r.scores;
+      lines.push(`Scores: clarity=${n(x.clarity)}, pain=${n(x.pain)}, diff=${n(x.differentiation)}, build=${n(x.buildability)}, dist=${n(x.distribution)}, monet=${n(x.monetization)}, ev=${n(x.evidence)}`);
     }
     if (r.brutalTakeaway) lines.push(`> ${r.brutalTakeaway}`);
     lines.push("");

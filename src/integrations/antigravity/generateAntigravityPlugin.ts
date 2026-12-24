@@ -1,14 +1,14 @@
 import type { IntegrationFile } from "../types.js";
 import { generateStandardSkills } from "../shared/generateStandardSkills.js";
 
-export function buildAntigravityPluginManifest(version = "0.9.0"): string {
+export function buildAntigravityPluginManifest(version = "0.10.0"): string {
   return JSON.stringify(
     {
       name: "idea-gauntlet",
       displayName: "IdeaGauntlet",
       version,
       description:
-        "Adversarial product idea stress-tester: quick critique, multi-role court debate, falsifiable assumption ledgers, synthetic users, and resource-fitted MVP plans.",
+        "Stress-test a startup idea with real prices, ratings and complaints, and check every number against its source. One skill, 15 modes, no API key.",
       author: {
         name: "Thuong180702",
         url: "https://github.com/Thuong180702",
@@ -30,7 +30,7 @@ export function buildAntigravityPluginManifest(version = "0.9.0"): string {
  * Generate a native Antigravity global plugin bundle under `plugins/idea-gauntlet/`.
  * Installs cleanly into `~/.gemini/config/plugins/idea-gauntlet/`.
  */
-export function generateAntigravityPlugin(version = "0.9.0"): IntegrationFile[] {
+export function generateAntigravityPlugin(version = "0.10.0"): IntegrationFile[] {
   return [
     {
       path: "plugins/idea-gauntlet/plugin.json",

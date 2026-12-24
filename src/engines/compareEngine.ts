@@ -1,3 +1,4 @@
+import { isEmptyAnalysis } from "../core/analysisError.js";
 import { randomUUID } from "node:crypto";
 import type { LLMProvider, IdeaInput, GauntletReport, ComparisonResult, ComparedIdea, Verdict, EnhancedComparisonResult, Scorecard } from "../core/types.js";
 import { extractJSON } from "../utils/jsonRepair.js";
@@ -42,7 +43,6 @@ export async function runCompareEngine(
           ).join("\n\n");
 
           const allCompetitors = validResults.flatMap((r) => r.competitorLandscape?.competitors ?? []);
-          const allNiches = validResults.flatMap((r) => r.nicheOpportunities ?? []);
           
           const levels = validResults.map((r) => r.competitorLandscape?.saturationLevel ?? "unknown");
           let saturationLevel: import("../search/types.js").CompetitorLandscape["saturationLevel"] = "unknown";
@@ -65,7 +65,6 @@ export async function runCompareEngine(
               saturationLevel,
               analysisNote: mergedAnalysisNote,
             },
-            nicheOpportunities: allNiches.length > 0 ? allNiches : undefined,
           };
         }
       }
@@ -87,6 +86,7 @@ export async function runCompareEngine(
 
   const results: ComparedIdea[] = [];
   let enhancedComparison: EnhancedComparisonResult | undefined;
+  let failureReason: string | undefined;
 
   try {
     const response = await provider.complete(userMessage, {
@@ -95,7 +95,7 @@ export async function runCompareEngine(
       maxTokens: 4096,
     });
     const parsed = extractJSON<any>(response);
-    if (!parsed) throw new Error("Failed to parse comparison response");
+    if (isEmptyAnalysis(parsed)) throw new Error("Failed to parse comparison response");
 
     // Build ComparedIdea[] for backward compat
     if (parsed.comparisonMatrix) {
@@ -142,24 +142,17 @@ export async function runCompareEngine(
       nicheOpportunitiesPerIdea: parsed.nicheOpportunitiesPerIdea,
     };
   } catch (err: any) {
-    // Minimal fallback
     warnIfError("compareEngine: LLM response failed", err);
-    warnings.push("LLM response failed — report contains default comparison values.");
-    for (const idea of ideas) {
-      results.push({
-        title: idea.title ?? idea.idea.slice(0, 40),
-        verdict: "unclear" as Verdict,
-        score: 5,
-        riskiestAssumption: "",
-        evidenceScore: 1,
-      });
-    }
+    results.length = 0;
+    enhancedComparison = undefined;
+    failureReason = err?.message || String(err);
+    warnings.push(`LLM response failed (${failureReason}) — no comparison was produced.`);
   }
 
   // Overall report verdict: use top-ranked idea's verdict.
   const overallVerdict: Verdict = results.length > 0 ? results[0].verdict : "unclear";
 
-  const comparison: ComparisonResult = {
+  const comparison: ComparisonResult | undefined = failureReason ? undefined : {
     ideas: results,
     ranking: results.map((r) => r.title),
     fastestToValidate: enhancedComparison?.bestForFastValidation?.ideaTitle ?? results[0]?.title ?? "",
@@ -172,9 +165,10 @@ export async function runCompareEngine(
     verdict: overallVerdict,
     comparison,
     enhancedComparison,
-    nextActions: [`Validate "${comparison.recommendedPick}" first`],
+    nextActions: comparison ? [`Validate "${comparison.recommendedPick}" first`] : [],
     webResearch: research,
     partial: warnings.length > 0 || undefined,
+    failureReason,
     warnings: warnings.length > 0 ? warnings : undefined,
     markdown: "",
   };

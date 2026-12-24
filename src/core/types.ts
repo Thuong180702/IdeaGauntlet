@@ -22,7 +22,6 @@ export type OnboardingChoice =
 export type IntegrationTarget =
   | "claude-skills"
   | "claude-agents"
-  | "claude-commands"
   | "codex"
   | "cursor"
   | "mcp";
@@ -293,7 +292,8 @@ export interface EnhancedQuickReport {
     timeline: string;
     successSignal: string;
   };
-  quickScores: Scorecard;
+  /** Absent when the model scored nothing. */
+  quickScores?: Scorecard;
   nextStep: string;
   competitorAnalysis?: CompetitorLandscape;
   nicheOpportunities?: NicheOpportunity[];
@@ -509,6 +509,8 @@ export interface GauntletReport {
   webResearch?: ResearchBrief;
   /** P0-3: True when LLM parse failed or research failed — report may be incomplete. */
   partial?: boolean;
+  /** Why nothing usable was produced. When set, the report carries no scores, plan, or ranking. */
+  failureReason?: string;
   /** P0-3: Human-readable warnings (e.g. "web research failed", "LLM returned malformed JSON"). */
   warnings?: string[];
   /** Phase 2: GTM Strategy */

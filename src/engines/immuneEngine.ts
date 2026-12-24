@@ -11,7 +11,7 @@ import type { ResearchBrief } from "../search/types.js";
 import { warnIfError } from "../utils/warn.js";
 import { withProgress } from "../utils/progress.js";
 import { buildSafeUserMessage, IDEA_INJECTION_SYSTEM } from "../utils/promptGuard.js";
-import { computeVerdict } from "../core/verdictMapping.js";
+import { computeVerdict, mapVerdictFromText } from "../core/verdictMapping.js";
 
 export async function runImmuneEngine(
   idea: IdeaInput,
@@ -49,6 +49,7 @@ export async function runImmuneEngine(
   ]);
 
   let parsed: any = {};
+  let failureReason: string | undefined;
   try {
     const response = await withProgress("Analyzing idea", () => provider.complete(userMessage, {
       system: options?.systemPromptExtra ? `${structuredSystem}\n\n${options.systemPromptExtra}` : structuredSystem,
@@ -57,14 +58,12 @@ export async function runImmuneEngine(
       onToken: options?.onToken,
     }));
     const extracted = extractJSON(response);
-    parsed = extracted ?? {};
-    if (isEmptyAnalysis(extracted)) {
-      warnings.push("LLM returned malformed JSON — falling back to default scores.");
-    }
+    if (isEmptyAnalysis(extracted)) throw new Error("the model did not return a usable structured answer");
+    parsed = extracted;
   } catch (err: any) {
     warnIfError("immuneEngine: LLM response failed", err);
-    parsed = {};
-    warnings.push("LLM response failed — report contains default/empty values.");
+    failureReason = err?.message || String(err);
+    warnings.push(`LLM response failed (${failureReason}) — no analysis was produced.`);
   }
 
   const risks: Risk[] = (parsed.topRisks ?? parsed.risks ?? []).map((r: any) => ({
@@ -91,7 +90,6 @@ export async function runImmuneEngine(
     }] : [],
   );
 
-  const scoreOverrides = parsed.scores ?? {};
   const { evidenceStrength, hasEvidence } = assessEvidence(research);
 
   // Cross-validate LLM evidence score against actual research
@@ -109,23 +107,39 @@ export async function runImmuneEngine(
     }
   }
 
-  const { scores } = calculateScores({
-    hasEvidence,
-    evidenceStrength,
-    overrides: scoreOverrides,
-    llmEvidenceOverride: calibratedEvidenceOverride,
-  });
+  // Only dimensions the model actually scored count; the rest are reported as
+  // unassessed rather than filled with a constant. Evidence is excluded here
+  // because it is calibrated against the retrieved research above.
+  const overrides: Partial<Scorecard> = {};
+  const unassessed: (keyof Scorecard)[] = [];
+  for (const dim of RUBRIC_DIMENSIONS) {
+    if (dim === "evidence") continue;
+    const value = parsed.scores?.[dim];
+    if (typeof value === "number" && Number.isFinite(value)) {
+      overrides[dim] = value;
+    } else {
+      overrides[dim] = 0;
+      unassessed.push(dim);
+    }
+  }
+  const hasScores = unassessed.length < RUBRIC_DIMENSIONS.length - 1;
+  const scores = hasScores
+    ? calculateScores({ hasEvidence, evidenceStrength, overrides, llmEvidenceOverride: calibratedEvidenceOverride }).scores
+    : undefined;
   // The model's provenance claims are checked against the retrieved brief, not
   // trusted: an invented citation must not be able to promote a guess to evidence.
   const { rubric: scoreRubric, calibration } = verifyScoreProvenance(
     sanitizeRubric(parsed.scoreRubric),
     research,
   );
-  const verdict = computeVerdict({
-    scores,
-    evidenceScoreOverride: calibratedEvidenceOverride,
-    llmVerdictText: parsed.oneLineVerdict,
-  });
+  const verdict = scores
+    ? computeVerdict({
+        scores,
+        unassessed,
+        evidenceScoreOverride: calibratedEvidenceOverride,
+        llmVerdictText: parsed.oneLineVerdict,
+      })
+    : mapVerdictFromText(parsed.oneLineVerdict ?? "") ?? "unclear";
 
   const quickReport: EnhancedQuickReport = {
     oneLineVerdict: parsed.oneLineVerdict ?? "",
@@ -149,19 +163,21 @@ export async function runImmuneEngine(
     id, createdAt: now, mode: "quick", input: idea,
     verdict,
     scores,
+    unassessedDimensions: scores && unassessed.length > 0 ? unassessed : undefined,
     scoreRubric,
-    calibration,
+    calibration: scores ? calibration : undefined,
     brutalTakeaway: typeof parsed.brutalTakeaway === "string" ? parsed.brutalTakeaway : undefined,
-    coreInsight: parsed.oneLineVerdict ?? "Analysis complete.",
+    coreInsight: parsed.oneLineVerdict,
     strongestCase: parsed.bestCase ?? "",
     weakestAssumption: assumptions[0]?.title ?? "",
     risks,
     assumptions,
     killTests,
-    quickReport,
+    quickReport: failureReason ? undefined : quickReport,
     nextActions: parsed.nextStep ? [parsed.nextStep] : [],
     webResearch: research,
     partial: warnings.length > 0 || undefined,
+    failureReason,
     warnings: warnings.length > 0 ? warnings : undefined,
     markdown: "",
   };

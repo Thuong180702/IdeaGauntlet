@@ -70,19 +70,19 @@ export function generateRadarChart(scores: RadarChartInput, title = "Idea Score 
     const labelY = CENTER + labelR * Math.sin(angle);
 
     const value = scores[dim.key] ?? 0;
-    const scoreColor = value >= 7 ? "#10b981" : value >= 4 ? "#f59e0b" : "#ef4444";
+    const scoreColor = !value ? "#94a3b8" : value >= 7 ? "#10b981" : value >= 4 ? "#f59e0b" : "#ef4444";
 
     return [
       `<line x1="${CENTER}" y1="${CENTER}" x2="${endX.toFixed(1)}" y2="${endY.toFixed(1)}" stroke="#cbd5e1" stroke-width="1" />`,
       `<text x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#334155">${dim.label}</text>`,
-      `<text x="${labelX.toFixed(1)}" y="${(labelY + 14).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="${scoreColor}">${value}/${MAX_VALUE}</text>`,
+      `<text x="${labelX.toFixed(1)}" y="${(labelY + 14).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="${scoreColor}">${value ? `${value}/${MAX_VALUE}` : "n/a"}</text>`,
     ].join("\n    ");
   }).join("\n    ");
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">
-  <rect width="${SIZE}" height="${SIZE}" fill="#ffffff" rx="16" />
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="-24 -24 ${SIZE + 48} ${SIZE + 48}">
+  <rect x="-24" y="-24" width="${SIZE + 48}" height="${SIZE + 48}" fill="#ffffff" rx="16" />
 
-  <text x="${CENTER}" y="30" text-anchor="middle" font-family="Inter, sans-serif" font-size="16" font-weight="700" fill="#1e293b">${title}</text>
+  <text x="${CENTER}" y="6" text-anchor="middle" font-family="Inter, sans-serif" font-size="16" font-weight="700" fill="#1e293b">${title}</text>
 
   <g>
     ${rings}

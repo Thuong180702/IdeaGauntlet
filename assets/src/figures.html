@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Figures for examples/quietroom-report.md</title>
+<!-- Every number comes from the report. render.mjs saves each .fig as assets/quietroom-<id>.png. -->
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  .fig { width: 1200px; padding: 52px 60px; position: relative; color: #141414; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 22px; line-height: 1.35; }
+  h2 { font-size: 50px; line-height: 1.06; font-weight: 800; letter-spacing: -.025em; margin-bottom: 34px; text-wrap: balance; }
+  b { font-weight: 700; }
+  #ratings { background: #ffc93c; }
+  .cols { display: flex; gap: 56px; }
+  .cols .one { width: 250px; } .cols .two { flex: 1; }
+  .n { font-size: 84px; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+  .dots { display: grid; grid-template-columns: repeat(auto-fill, 11px); gap: 5px; margin-top: 18px; }
+  .dots i { width: 11px; height: 11px; border-radius: 50%; background: #141414; }
+  #prices { background: #a9c7ff; height: 520px; }
+  .axis { position: absolute; left: 90px; right: 110px; top: 330px; height: 4px; background: #141414; }
+  .pt { position: absolute; width: 20px; height: 20px; margin: -8px 0 0 -10px; border-radius: 50%; background: #fff; border: 4px solid #141414; }
+  .pt.ai { background: #d11a1a; }
+  .lab { position: absolute; transform: translateX(-50%); text-align: center; white-space: nowrap; line-height: 1.2; font-size: 20px; }
+  .lab b { display: block; font-size: 24px; }
+  .stem { position: absolute; width: 2px; background: #141414; }
+  .key { position: absolute; left: 60px; bottom: 30px; font-size: 19px; display: flex; gap: 28px; }
+  .key span::before { content: ""; display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 3px solid #141414; background: #fff; margin-right: 9px; vertical-align: -1px; }
+  .key .ai::before { background: #d11a1a; }
+  #test { background: #3ddc84; }
+  .people { display: grid; grid-template-columns: repeat(20, 1fr); gap: 8px; }
+  .people svg { width: 100%; }
+  .zones { display: grid; grid-template-columns: 4fr 4fr 13fr; gap: 8px; margin-top: 18px; }
+  .zones div { border-top: 8px solid; padding-top: 14px; line-height: 1.3; }
+  .zones b { display: block; font-size: 32px; letter-spacing: -.01em; }
+</style>
+
+<section class="fig" id="ratings">
+  <h2>One dot is one US rating. AI company has barely been noticed.</h2>
+  <div class="cols">
+    <div class="one"><div class="n">17</div><b>Four AI-style rivals</b><br>Doppel, Beside, Focoly, Body Doubling<div class="dots" data-n="17"></div></div>
+    <div class="two"><div class="n">860</div><b>dubbii</b><br>Real people on video, for chores<div class="dots" data-n="860"></div></div>
+  </div>
+</section>
+
+<section class="fig" id="prices">
+  <h2>What people are asked to pay each month</h2>
+  <div class="axis"></div>
+  <div class="key"><span class="ai">No other person involved</span><span>Real people</span></div>
+</section>
+
+<section class="fig" id="test">
+  <h2>20 people use a rival’s app for two weeks. How many still use it in week two?</h2>
+  <div class="people"></div>
+  <div class="zones">
+    <div style="border-color:#d11a1a"><b>0 to 3</b>Stop.</div>
+    <div style="border-color:#141414"><b>4 to 7</b>Ask them to prepay.</div>
+    <div style="border-color:#fff"><b>8 or more</b>Go. The habit survives, so a better version is worth building.</div>
+  </div>
+</section>
+
+<script>
+for (const d of document.querySelectorAll(".dots")) d.innerHTML = "<i></i>".repeat(+d.dataset.n);
+
+const MAX = 42, L = 90, W = 1000, Y = 332;
+// name, monthly price, AI?, label offset from the axis (negative = above)
+for (const [name, price, ai, dy] of [
+  ["Beside", 0, 1, -76], ["Focoly", 2.99, 1, 34], ["Body Doubling", 4.99, 1, -134], ["Focusmate", 12, 0, -76], ["Doppel", 14.99, 1, 34], ["Flow Club", 40, 0, -76],
+]) {
+  const x = L + (price / MAX) * W;
+  const top = dy < 0 ? Y + dy + 52 : Y + 8;
+  document.querySelector("#prices").insertAdjacentHTML("beforeend",
+    `<div class="stem" style="left:${x - 1}px;top:${top}px;height:${dy < 0 ? -dy - 56 : dy - 8}px"></div>
+     <div class="pt${ai ? " ai" : ""}" style="left:${x}px;top:${Y - 2}px"></div>
+     <div class="lab" style="left:${x}px;top:${Y + dy}px"><b>${name}</b>${price ? "$" + price : "Free"}</div>`);
+}
+
+document.querySelector(".people").innerHTML = Array.from({ length: 20 }, (_, i) =>
+  `<svg viewBox="0 0 40 76"><g fill="${i < 3 ? "#d11a1a" : i < 7 ? "#141414" : "#fff"}"><circle cx="20" cy="13" r="12"/><path d="M4 74V44a16 16 0 0 1 32 0v30z"/></g></svg>`).join("");
+document.querySelector(".zones").style.gridTemplateColumns = "3fr 4fr 13fr";
+</script>

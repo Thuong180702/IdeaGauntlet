@@ -1,260 +1,130 @@
 import type { SearchResult, PageContent, CompetitorInfo, CompetitorLandscape } from "./types.js";
-import { warnIfError } from "../utils/warn.js";
 
 /**
- * Competitor analyzer — extracts structured competitor data from
- * search results + page contents.
+ * Competitor analyzer — picks products out of raw search results.
  *
- * Heuristics:
- * - Name: extracted from page title or search result title (first meaningful words)
- * - Type: "direct" if title/snippet matches idea keywords closely, "indirect" otherwise
- * - Pricing: regex for $ amounts, "free", "subscription", "per month/year"
- * - Features: keywords near "features", "what we do", "how it works"
- * - Weaknesses: keywords near "cons", "missing", "frustrating", "hate", "wish"
+ * Deliberately conservative: articles, listicles and directories are not competitors,
+ * prices count only when read on the product's own site, and nothing is inferred about
+ * strengths or weaknesses. What cannot be read from a page is left out, not guessed.
  */
 
-const PRICING_PATTERNS = [
-  /\$(\d+(?:\.\d+)?)\s*(?:\/|per)\s*(?:mo|month|year|yr)/gi,
-  /\$(\d+(?:\.\d+)?)\s*(?:\/|per)\s*user/gi,
-  /\bfree\s*(?:trial|plan|tier|forever)/gi,
-  /\bsubscription\b/gi,
-  /\benterprise\b/gi,
-  /\bstarts?\s+at\s+\$/gi,
-  /\bpricing\s+starts?\s+at\b/gi,
-];
+const ARTICLE_PATH = /\/(blogs?|articles?|news|guides?|focus-guides|knowledge|learn|resources?|posts?|pulse|reviews?|compare|best|vs|wiki|press|stories|research|topics|library|insights|category|tags?|forum|questions)(\/|$)/i;
+const ARTICLE_TITLE = /^\s*(the\s+)?\d+\s|\b(best|top)\s+\d+|\b(how to|guide|reviews?|alternatives?|vs\.?|what is|what are|why|statistics|report|explained|comparison)\b/i;
+const NOT_A_PRODUCT_HOST = /(^|\.)(reddit|quora|youtube|wikipedia|linkedin|facebook|instagram|twitter|x|medium|substack|g2|capterra|getapp|sourceforge|softwareadvice|trustpilot|producthunt|techrepublic|forbes|techcrunch|zapier|pcmag|cnet|statista|news\.ycombinator|play\.google)\.(com|org|net)$|\.(gov|edu)$/i;
 
-const COMPLAINT_KEYWORDS = [
-  "frustrating", "hate", "missing", "wish it could", "doesn't support",
-  "no option", "can't do", "hard to", "confusing", "slow", "expensive",
-  "overpriced", "lack of", "limitation", "drawback", "problem with",
-  "not enough", "too complex", "too simple", "alternative to",
-];
-
-const FEATURE_KEYWORDS = [
-  "features", "what we do", "how it works", "capabilities",
-  "what you get", "includes", "functionality",
-];
+const UNIT = "(?:user|seat|member|provider|location|clinic|letter|claim|session|month|mo|year|yr|week|wk|day|hour|hr)";
+const PRICE = new RegExp(`[$€£]\\s?\\d[\\d,]*(?:\\.\\d{1,2})?\\s*(?:\\/|per|a)\\s*${UNIT}\\b(?:\\s*(?:\\/|per)\\s*${UNIT}\\b)?`, "gi");
+const BARE_PRICE = /[$€£]\s?\d[\d,]*(?:\.\d{1,2})?/g;
 
 export function analyzeCompetitors(
   idea: string,
   searchResults: SearchResult[],
-  pageContents?: PageContent[],
+  pageContents: PageContent[] = [],
 ): CompetitorLandscape {
-  const ideaLower = idea.toLowerCase();
-  const ideaKeywords = extractKeywords(ideaLower);
+  const ideaTerms = keywords(idea, 8);
+  const byProduct = new Map<string, CompetitorInfo>();
 
-  const competitors: CompetitorInfo[] = [];
-  const seen = new Set<string>();
-
-  // Process search results (titles + snippets)
-  for (const result of searchResults) {
-    const name = extractName(result.title);
-    if (!name || seen.has(name.toLowerCase())) continue;
-    if (isGenericSearchPage(result.url)) continue;
-
-    seen.add(name.toLowerCase());
-
-    const snippetText = result.snippet ?? "";
-    const type = classifyCompetitor(ideaKeywords, result.title, snippetText);
-    const pricing = extractPricing(snippetText);
-    const features = extractFeatures(snippetText);
-    const weaknesses = extractWeaknesses(snippetText);
-
-    competitors.push({
-      name,
-      url: result.url,
-      type,
-      pricing,
-      features: features.length > 0 ? features : undefined,
-      weaknesses: weaknesses.length > 0 ? weaknesses : undefined,
-      notes: snippetText.slice(0, 200),
+  for (const r of searchResults) {
+    if (!isProductPage(r)) continue;
+    const key = productKey(r.url);
+    if (byProduct.has(key)) continue;
+    const pages = pageContents.filter((p) => productKey(p.url) === key);
+    const text = `${r.title} ${r.snippet ?? ""}`.toLowerCase();
+    const hits = ideaTerms.filter((t) => text.includes(stem(t))).length;
+    byProduct.set(key, {
+      name: productName(r),
+      url: r.url,
+      type: hits >= Math.max(2, Math.ceil(ideaTerms.length / 2)) ? "direct" : "indirect",
+      pricing: findPricing(pages),
+      notes: r.snippet?.slice(0, 300) || pages[0]?.description,
     });
   }
 
-  // Enrich with page content if available
-  if (pageContents && pageContents.length > 0) {
-    for (const page of pageContents) {
-      // Try to match with existing competitor by URL domain
-      const existing = competitors.find((c) => sameDomain(c.url, page.url));
-      if (existing) {
-        const fullText = page.text;
-        if (!existing.pricing) existing.pricing = extractPricing(fullText);
-        const pageFeatures = extractFeatures(fullText);
-        if (pageFeatures.length > 0) {
-          existing.features = [...new Set([...(existing.features ?? []), ...pageFeatures])].slice(0, 8);
-        }
-        const pageWeaknesses = extractWeaknesses(fullText);
-        if (pageWeaknesses.length > 0) {
-          existing.weaknesses = [...new Set([...(existing.weaknesses ?? []), ...pageWeaknesses])].slice(0, 5);
-        }
-      } else {
-        // New competitor from page content
-        const name = extractName(page.title);
-        if (name && !seen.has(name.toLowerCase())) {
-          seen.add(name.toLowerCase());
-          competitors.push({
-            name,
-            url: page.url,
-            type: classifyCompetitor(ideaKeywords, page.title, page.text.slice(0, 300)),
-            pricing: extractPricing(page.text),
-            features: extractFeatures(page.text).slice(0, 8),
-            weaknesses: extractWeaknesses(page.text).slice(0, 5),
-            notes: page.description ?? page.text.slice(0, 200),
-          });
-        }
-      }
-    }
-  }
-
-  const saturationLevel = assessSaturation(competitors);
-  const analysisNote = buildAnalysisNote(competitors, saturationLevel, idea);
-
+  const competitors = [...byProduct.values()].slice(0, 15);
+  const n = competitors.length;
+  const saturationLevel = n >= 8 ? "high" : n >= 4 ? "medium" : n >= 1 ? "low" : "unknown";
   return {
-    competitors: competitors.slice(0, 15),
+    competitors,
     saturationLevel,
-    analysisNote,
+    analysisNote:
+      `${n} product(s) picked out of ${searchResults.length} search results. ` +
+      "This counts what the search returned; it does not measure the market. Few or no products found is not evidence that none exist.",
   };
 }
 
-// ─── Helpers ──────────────────────────────────────────────────
+const STOP_WORDS = new Set(("a an the for and or but is are was be to in on of with that this these those it its their them they who which " +
+  "into from by as at we our you your i my me app apps tool tools platform service software agent ai using use uses helps help lets let make makes " +
+  "based via per where when automatically").split(" "));
 
-function extractKeywords(text: string): string[] {
-  const stopWords = new Set(["a", "an", "the", "for", "and", "or", "but", "is", "are", "to", "in", "of", "with", "that", "this", "it", "app", "tool", "platform", "service", "software"]);
-  return text
-    .split(/\s+/)
-    .filter((w) => w.length > 2 && !stopWords.has(w))
-    .slice(0, 8);
+/** The content words of a sentence, in order. Search APIs match keywords, not prose. */
+export function keywords(text: string, max: number): string[] {
+  const words = text.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}-]*/gu) ?? [];
+  return [...new Set(words.filter((w) => w.length > 2 && !STOP_WORDS.has(w)))].slice(0, max);
 }
 
-function extractName(title: string): string {
-  if (!title) return "";
-  // Clean and take first meaningful chunk
-  const cleaned = title
-    .replace(/\s*[-|–—]\s*.*$/, "") // Remove everything after dash/pipe (site names)
-    .replace(/\s*\|.*$/, "")
-    .trim();
-  return cleaned.slice(0, 60) || title.slice(0, 60);
+export function stem(word: string): string {
+  return word.length > 4 ? word.replace(/(ies|es|s|ing|ed)$/, "") : word;
 }
 
-function isGenericSearchPage(url: string): boolean {
-  const lower = url.toLowerCase();
-  return lower.includes("reddit.com/") ||
-    lower.includes("quora.com/") ||
-    lower.includes("youtube.com/") ||
-    lower.includes("wikipedia.org/") ||
-    lower.includes("linkedin.com/") ||
-    lower.includes("facebook.com/");
+/** Does this hit actually talk about the query? Free search APIs pad results with popular junk. */
+export function isRelevant(r: SearchResult, query: string): boolean {
+  const terms = keywords(query, 6);
+  const text = `${r.title} ${r.snippet}`.toLowerCase();
+  return terms.filter((t) => text.includes(stem(t))).length >= Math.ceil((terms.length * 2) / 3);
 }
 
-function classifyCompetitor(
-  ideaKeywords: string[],
-  title: string,
-  snippet: string,
-): "direct" | "indirect" {
-  const text = (title + " " + snippet).toLowerCase();
-  let matchCount = 0;
-  for (const kw of ideaKeywords) {
-    if (text.includes(kw)) matchCount++;
-  }
-  // If >50% of idea keywords appear in title/snippet → likely direct
-  return matchCount >= Math.max(2, Math.ceil(ideaKeywords.length / 2))
-    ? "direct"
-    : "indirect";
+/** Stricter: two neighbouring query words also appear next to each other, in order. */
+export function mentionsPhrase(text: string, query: string): boolean {
+  const terms = keywords(query, 6).map(stem);
+  if (terms.length < 2) return text.toLowerCase().includes(terms[0] ?? "");
+  return terms.slice(1).some((t, i) => new RegExp(`${escapeRegExp(terms[i])}[\\p{L}\\p{N}]*[^\\p{L}\\p{N}]+${escapeRegExp(t)}`, "iu").test(text));
 }
 
-function extractPricing(text: string): string | undefined {
-  for (const pattern of PRICING_PATTERNS) {
-    const match = text.match(pattern);
-    if (match) {
-      // Get surrounding context
-      const idx = match.index ?? 0;
-      const start = Math.max(0, idx - 30);
-      const end = Math.min(text.length, idx + match[0].length + 30);
-      return text.slice(start, end).trim();
-    }
-  }
-  return undefined;
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function extractFeatures(text: string): string[] {
-  const features: string[] = [];
-  const textLower = text.toLowerCase();
-
-  for (const keyword of FEATURE_KEYWORDS) {
-    const idx = textLower.indexOf(keyword);
-    if (idx !== -1) {
-      // Extract the following ~300 chars
-      const chunk = text.slice(idx, idx + 300);
-      // Split into individual features by bullets, numbered lists, or sentences
-      const items = chunk
-        .split(/(?:^|\n)\s*[-•*]\s*|\n\d+\.\s*|\.\s+(?=[A-Z])/)
-        .map((s) => s.trim())
-        .filter((s) => s.length > 10 && s.length < 100);
-      features.push(...items.slice(0, 5));
-    }
-  }
-
-  return [...new Set(features)].slice(0, 8);
-}
-
-function extractWeaknesses(text: string): string[] {
-  const weaknesses: string[] = [];
-  const textLower = text.toLowerCase();
-
-  for (const keyword of COMPLAINT_KEYWORDS) {
-    const idx = textLower.indexOf(keyword);
-    if (idx !== -1) {
-      const start = Math.max(0, idx - 20);
-      const end = Math.min(text.length, idx + 100);
-      const snippet = text.slice(start, end).trim();
-      if (snippet.length > 10) weaknesses.push(snippet);
-    }
-  }
-
-  return [...new Set(weaknesses)].slice(0, 5);
-}
-
-function assessSaturation(competitors: CompetitorInfo[]): CompetitorLandscape["saturationLevel"] {
-  const directCount = competitors.filter((c) => c.type === "direct").length;
-  if (directCount >= 5) return "high";
-  if (directCount >= 3) return "medium";
-  if (directCount >= 1) return "low";
-  return "unknown";
-}
-
-function buildAnalysisNote(
-  competitors: CompetitorInfo[],
-  saturation: CompetitorLandscape["saturationLevel"],
-  idea: string,
-): string {
-  const directCount = competitors.filter((c) => c.type === "direct").length;
-  const indirectCount = competitors.length - directCount;
-
-  const parts: string[] = [
-    `Found ${directCount} direct and ${indirectCount} indirect competitor(s) for "${idea.slice(0, 60)}".`,
-    `Market saturation: ${saturation}.`,
-  ];
-
-  if (saturation === "high") {
-    parts.push("Market appears saturated — a direct entry will face strong competition. Consider niche strategies.");
-  } else if (saturation === "medium") {
-    parts.push("Market has notable competitors but is not fully saturated. Differentiation is critical.");
-  } else if (saturation === "low") {
-    parts.push("Few direct competitors found. Opportunity exists but validate demand first.");
-  } else {
-    parts.push("No direct competitors found. This could mean blue ocean or lack of demand.");
-  }
-
-  return parts.join(" ");
-}
-
-function sameDomain(url1: string, url2: string): boolean {
+export function isProductPage(r: { title: string; url: string }): boolean {
   try {
-    const d1 = new URL(url1).hostname.replace(/^www\./, "");
-    const d2 = new URL(url2).hostname.replace(/^www\./, "");
-    return d1 === d2;
-  } catch (err: any) {
-    warnIfError("competitorAnalyzer: sameDomain URL parse failed", err);
+    const u = new URL(r.url);
+    return !NOT_A_PRODUCT_HOST.test(u.hostname) && !ARTICLE_PATH.test(u.pathname) && !ARTICLE_TITLE.test(r.title);
+  } catch {
     return false;
   }
+}
+
+/** One key per product: the site, or the individual listing on stores that host many products. */
+function productKey(url: string): string {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\./, "").toLowerCase();
+    return host === "apps.apple.com" || host === "github.com" ? host + u.pathname.toLowerCase().replace(/\/$/, "") : host;
+  } catch {
+    return url;
+  }
+}
+
+function productName(r: SearchResult): string {
+  const segments = r.title.split(/\s+[-|–—·]\s+|:\s+/).map((s) => s.trim()).filter(Boolean);
+  const host = new URL(r.url).hostname.replace(/^www\./, "");
+  if (host === "apps.apple.com" || host === "github.com") return (segments[0] ?? r.title).slice(0, 60);
+  const label = host.split(".").slice(-2)[0].replace(/[^a-z0-9]/gi, "").toLowerCase();
+  const matching = segments.find((s) => {
+    const n = s.replace(/[^a-z0-9]/gi, "").toLowerCase();
+    return n.length > 2 && (label.includes(n) || n.includes(label));
+  });
+  const isHome = new URL(r.url).pathname.length <= 1;
+  return (matching ?? (isHome && segments[0] ? segments[0] : label)).slice(0, 60);
+}
+
+function findPricing(pages: PageContent[]): string | undefined {
+  const pricingFirst = [...pages].sort((a, b) => Number(/pric|plans/i.test(b.url)) - Number(/pric|plans/i.test(a.url)));
+  for (const page of pricingFirst) {
+    const free = page.text.match(/\bfree (?:plan|tier|forever)\b/i) ? ["free plan"] : [];
+    let prices = page.text.match(PRICE) ?? [];
+    if (prices.length === 0 && /pric|plans/i.test(page.url)) prices = page.text.match(BARE_PRICE) ?? [];
+    const unique = [...new Set([...free, ...prices.map((p) => p.replace(/\s+/g, " ").replace(/\s?\/\s?(month|mo)\b/i, "/mo"))])].slice(0, 6);
+    if (prices.length > 0) return `${unique.join(", ")} (${page.url})`;
+  }
+  return undefined;
 }

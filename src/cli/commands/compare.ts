@@ -3,6 +3,7 @@ import { parseIdeaInput, normalizeOptions } from "../../utils/parseInput.js";
 import { founderFromOptions } from "../../core/founderContext.js";
 import { resolveCliProvider } from "../context.js";
 import { runCompareEngine } from "../../engines/compareEngine.js";
+import { assertAnalysisProduced } from "../../core/analysisError.js";
 import { buildReport } from "../../core/report.js";
 import { safeWriteOutput } from "../../utils/safeWrite.js";
 import { saveReport } from "../../history/historyStore.js";
@@ -14,6 +15,7 @@ export async function compareCommand(ideas: string[], rawOptions: Record<string,
   const parsed = ideas.map((i) => parseIdeaInput({ idea: loadIdeaInput(i), mode: "compare", founder: founderFromOptions(options) }));
   const enableSearch = !options.noSearch;
   const report = await runCompareEngine(parsed, provider, { enableSearch });
+  assertAnalysisProduced(report);
   report.markdown = buildReport(report);
 
   if (options.save) {

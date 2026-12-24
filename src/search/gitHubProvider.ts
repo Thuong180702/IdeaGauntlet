@@ -13,13 +13,12 @@ const GH_API_URL = "https://api.github.com/search/repositories";
 
 export class GitHubProvider implements WebSearchProvider {
   kind = "custom" as const;
+  blocked = false;
 
   async search(query: string, maxResults = 5): Promise<SearchResult[]> {
     try {
       const params = new URLSearchParams({
         q: query,
-        sort: "stars",
-        order: "desc",
         per_page: String(Math.min(maxResults, 10)),
       });
 
@@ -30,7 +29,7 @@ export class GitHubProvider implements WebSearchProvider {
         },
       });
 
-      if (!response.ok) return [];
+      if (!response.ok) { this.blocked = true; return []; }
 
       const data = (await response.json()) as any;
       const items = data?.items ?? [];
@@ -41,6 +40,7 @@ export class GitHubProvider implements WebSearchProvider {
         snippet: `${repo.description ?? ""} | Stars: ${repo.stargazers_count} | Forks: ${repo.forks_count} | Lang: ${repo.language ?? "N/A"} | Updated: ${repo.updated_at?.slice(0, 10) ?? "N/A"}`,
       }));
     } catch (err: any) {
+      this.blocked = true;
       warnIfError(`gitHub: search "${query}" failed`, err);
       return [];
     }

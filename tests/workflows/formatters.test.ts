@@ -1,6 +1,6 @@
+import { AGENT_NATIVE_PREAMBLE } from "../../src/workflows/formatters/formatForAgentInstructions.js";
 import { describe, it, expect } from "vitest";
 import { formatForCliPrompt } from "../../src/workflows/formatters/formatForCliPrompt.js";
-import { formatForAgentInstructions, AGENT_NATIVE_PREAMBLE } from "../../src/workflows/formatters/formatForAgentInstructions.js";
 import { formatForMcpDescription, mcpToolDescriptions } from "../../src/workflows/formatters/formatForMcpDescription.js";
 import { getWorkflow } from "../../src/workflows/definitions.js";
 
@@ -50,46 +50,6 @@ describe("formatForCliPrompt", () => {
     const prompt = formatForCliPrompt(court, "court");
     expect(prompt).toContain("separate evidence from assumptions");
     expect(prompt).toContain("Do not invent market facts");
-  });
-});
-
-describe("formatForAgentInstructions", () => {
-  it("includes the agent-native preamble", () => {
-    const court = getWorkflow("court");
-    const instructions = formatForAgentInstructions(court, "court");
-    expect(instructions).toContain("Do not run the `idea-gauntlet` CLI first");
-    expect(instructions).toContain("execute the workflow natively");
-    expect(instructions).toContain("Direct CLI commands require a provider");
-  });
-
-  it("includes court roles", () => {
-    const court = getWorkflow("court");
-    const instructions = formatForAgentInstructions(court, "court");
-    expect(instructions).toContain("Market Skeptic");
-    expect(instructions).toContain("Judge");
-  });
-
-  it("includes required headings", () => {
-    const quick = getWorkflow("quick");
-    const instructions = formatForAgentInstructions(quick, "quick");
-    expect(instructions).toContain("One-Line Verdict");
-    expect(instructions).toContain("Top 5 Risks");
-  });
-
-  it("does NOT contain CLI-first patterns", () => {
-    const court = getWorkflow("court");
-    const instructions = formatForAgentInstructions(court, "court");
-    expect(instructions).not.toMatch(/run the CLI first/i);
-    expect(instructions).not.toMatch(/shell command idea-gauntlet/i);
-  });
-
-  it("court instructions include research layer", () => {
-    const court = getWorkflow("court");
-    const instructions = formatForAgentInstructions(court, "court");
-    expect(instructions).toContain("Market Researcher");
-    expect(instructions).toContain("Research Plan");
-    expect(instructions).toContain("Evidence research");
-    expect(instructions).toContain("Citation discipline");
   });
 });
 

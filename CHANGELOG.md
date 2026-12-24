@@ -5,6 +5,48 @@ All notable changes to IdeaGauntlet will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.10.0] - 2026-12-24
+
+One skill with every mode, facts with links, and a checker that re-opens them.
+
+### Added
+- **`verify <report.md>`** re-opens every cited page and checks that the numbers and quotes are on it. No model and no API key. Lists money and percentages that have no source. Exits 1 on failure.
+- **`research <idea>`** gathers facts without an API key: prices from each product's own site, App Store ratings, in-app prices and last update, GitHub activity, verbatim Hacker News comments. `--query` and `--url` are repeatable.
+- **`card <verdict.json>`** draws a PNG. `--report` stamps it with a live fact-check result.
+- MCP tools `research_idea` and `verify_report`, usable without a provider. Library exports `performResearch`, `checkFacts`, `formatFactCheck`.
+- `examples/quietroom-report.md`: a real, checked run with charts. It replaces the three illustrative ClaimShield reports. `node assets/src/render.mjs` redraws the images.
+
+### Changed
+- **One `gauntlet` skill replaces six skills and six slash commands**, and now covers all 15 modes. Upgrading through `install` removes the old files unless you edited them.
+- **New verdict card**: scores are printed as a till receipt and the verdict is stamped on it. The background colour follows the verdict. The radar chart is gone from the card, and dimensions nobody assessed read "n/a".
+- README is shorter; the command reference moved to `CLI.md`.
+- Default research runs 5 queries instead of 8, using keywords rather than the whole sentence.
+
+### Removed
+- **Automatic niche detection.** It reported segments because their words did not appear in search results, and "user complaints" taken from marketing copy.
+- Product Hunt search, which has been returning 403.
+- Guessed competitor features and weaknesses.
+
+### Fixed in research
+- **A blocked search was reported as an empty market** ("blue ocean"). Each source now reports ok, empty or blocked.
+- Articles and listicles were counted as competitors, and "pricing" could be any text near the word "price".
+- Page text repeated the same sentence once per nested tag, which crowded real content out of the prompt.
+- **Commands could print their report and never exit.** When a page needed the headless browser, that browser was left open and kept Node running.
+- Working sites that refuse `HEAD` requests were skipped as dead.
+- Page fetches check every redirect for private addresses, not only the first URL. The headless browser checks where it ended up before reading the page.
+
+### Fixed
+- **A failed model call no longer produces a scored report.** `quick`, `court`, `users`, `mvp` and `compare` printed default scores, a stock 14-day plan, or "validate the first idea" and exited 0. The CLI now prints the cause and exits 1; `batch` counts the idea as failed and `ensemble` ignores the dead model (or fails if none answered). Library and MCP callers still get a `partial` report, now with `failureReason` and without scores, plan or ranking.
+- **Scores the model omits are shown as not assessed** in Markdown, HTML and cards instead of being filled with 5/10 or 6/10, and are excluded from Overall.
+- **The evidence score cap was ignored.** `quick` printed the model's own evidence score even when no research was retrieved.
+- **`--no-search` had no effect** on any command; web research always ran.
+- **A mistyped idea file is now an error** instead of an analysis of the file name. Long inline ideas containing `/` no longer fail.
+- **`court` stops after the opening round** when no role could answer, instead of retrying every later phase.
+- **A rejected API key fails immediately.** All three providers retried 401 and other permanent errors with backoff.
+- README and example workflow pointed at a GitHub Action tag (`@v1`) that does not exist, and at an example file that is not in the npm package.
+
 ## [0.9.0] - 2026-12-10
 
 1-command native plugin installs straight from GitHub (Antigravity, Claude Code, Codex),

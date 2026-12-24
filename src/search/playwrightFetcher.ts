@@ -11,9 +11,8 @@
  * - SSRF guard: rejects private/local IPs
  * - Silent fallback (returns null on any error)
  *
- * Performance: fetchPagesPlaywright() now shares a SINGLE browser instance
- * across all URLs. Individual fetchPagePlaywright() also reuses a module-level
- * singleton browser so repeated single-URL calls don't each spin up a browser.
+ * One browser per batch, closed when the batch ends: an open browser keeps Node
+ * alive, so a command would print its report and never exit.
  */
 
 import type { PageContent } from "./types.js";
@@ -37,37 +36,6 @@ async function getChromium() {
   }
   return _chromium;
 }
-
-/**
- * Module-level browser singleton for single-URL fetches.
- * Avoids spinning up a fresh browser for every call to fetchPagePlaywright().
- */
-let _singletonBrowser: import("playwright").Browser | null = null;
-let _singletonBrowserClosing = false;
-
-async function getSingletonBrowser(): Promise<import("playwright").Browser> {
-  if (_singletonBrowser && _singletonBrowser.isConnected() && !_singletonBrowserClosing) {
-    return _singletonBrowser;
-  }
-  const chromium = await getChromium();
-  _singletonBrowser = await chromium.launch({ headless: true });
-  _singletonBrowserClosing = false;
-  return _singletonBrowser;
-}
-
-/** Shutdown the singleton browser — call at process exit if needed. */
-export async function closeSingletonBrowser(): Promise<void> {
-  if (_singletonBrowser) {
-    _singletonBrowserClosing = true;
-    await _singletonBrowser.close().catch((err: any) => warnIfError("playwright: singleton browser close", err));
-    _singletonBrowser = null;
-  }
-}
-
-// W-06: Auto-cleanup singleton browser on process exit.
- process.on("beforeExit", () => {
-   void closeSingletonBrowser();
- });
 
 // Tokens to check in text for liveness
 const MIN_TEXT_LENGTH = 50;
@@ -136,59 +104,8 @@ async function extractPageContent(
 }
 
 /**
- * Fetch page content using Playwright headless Chromium.
- * Renders JS, waits for hydration, then extracts visible text.
- *
- * Fix: reuses the module-level singleton browser instance instead of creating
- * a new browser for every call — dramatically reduces startup overhead.
- */
-export async function fetchPagePlaywright(
-  url: string,
-  options?: { timeoutMs?: number; maxChars?: number },
-): Promise<PageContent | null> {
-  const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const maxChars = options?.maxChars ?? DEFAULT_MAX_CHARS;
-
-  if (!(await isSafeUrlAsync(url))) return null;
-
-  let context: import("playwright").BrowserContext | null = null;
-  let page: import("playwright").Page | null = null;
-
-  try {
-    const browser = await getSingletonBrowser();
-    context = await browser.newContext({
-      userAgent: USER_AGENT,
-      viewport: { width: 1280, height: 720 },
-    });
-    page = await context.newPage();
-
-    const response = await page.goto(url, {
-      waitUntil: "domcontentloaded",
-      timeout: timeoutMs,
-    });
-
-    if (!response || !response.ok()) {
-      return null;
-    }
-
-    // Wait for JS hydration
-    await page.waitForTimeout(HYDRATION_WAIT_MS);
-
-    return await extractPageContent(page, url, maxChars);
-  } catch (err: any) {
-    warnIfError(`playwright: failed to fetch ${url}`, err);
-    return null;
-  } finally {
-    // Close only the page context, not the shared browser.
-    if (page) await page.close().catch((err: any) => warnIfError("playwright: page close", err));
-    if (context) await context.close().catch((err: any) => warnIfError("playwright: context close", err));
-  }
-}
-
-/**
  * Fetch multiple pages concurrently with Playwright.
- * Fix: Uses a SINGLE shared browser instance for all URLs in the batch,
- * opening one context+page per URL. This avoids per-URL browser startup cost.
+ * One browser for the batch, one context and page per URL.
  */
 export async function fetchPagesPlaywright(
   urls: string[],
@@ -203,11 +120,9 @@ export async function fetchPagesPlaywright(
   const safeUrls = safeUrlCheckResults.filter(r => r.safe).map(r => r.url);
   if (safeUrls.length === 0) return [];
 
-  // Launch a single shared browser for this batch.
-  // BUG-06: Reuse singleton browser instead of launching a new one.
   let browser: import("playwright").Browser;
   try {
-    browser = await getSingletonBrowser();
+    browser = await (await getChromium()).launch({ headless: true });
   } catch (err: any) {
     warnIfError("playwright: failed to launch browser for batch", err);
     return [];
@@ -224,7 +139,7 @@ export async function fetchPagesPlaywright(
       let page: import("playwright").Page | null = null;
 
       try {
-        context = await browser!.newContext({
+        context = await browser.newContext({
           userAgent: USER_AGENT,
           viewport: { width: 1280, height: 720 },
         });
@@ -235,7 +150,8 @@ export async function fetchPagesPlaywright(
           timeout: timeoutMs,
         });
 
-        if (response && response.ok()) {
+        // Chromium follows redirects itself, so check where it ended up before reading anything.
+        if (response?.ok() && await isSafeUrlAsync(page.url())) {
           await page.waitForTimeout(HYDRATION_WAIT_MS);
           const content = await extractPageContent(page, url, maxChars);
           if (content) results.push(content);
@@ -251,9 +167,7 @@ export async function fetchPagesPlaywright(
 
   const workers = Array.from({ length: Math.min(concurrency, safeUrls.length) }, () => runNext());
   await Promise.all(workers);
-
-  // BUG-06: Don't close the browser — it's the singleton shared across calls.
-  // It will be cleaned up by closeSingletonBrowser() at process exit.
+  await browser.close().catch((err: any) => warnIfError("playwright: browser close", err));
 
   return results;
 }
@@ -275,7 +189,7 @@ export async function checkLiveness(url: string, timeoutMs = 5_000): Promise<boo
       method: "HEAD",
       headers: { "User-Agent": USER_AGENT },
       signal: ctrl.signal,
-      redirect: "follow",
+      redirect: "manual",
     });
     clearTimeout(timer);
     return response.ok || (response.status >= 300 && response.status < 400);

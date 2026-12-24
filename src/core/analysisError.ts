@@ -49,6 +49,15 @@ export function requireAnalysis<T>(parsed: T | null | undefined, analysis: strin
   return parsed as T;
 }
 
+/**
+ * Core modes return a `partial` report instead of throwing. Callers that would
+ * present it as a result (CLI, batch, ensemble) use this to fail when the model
+ * produced nothing at all.
+ */
+export function assertAnalysisProduced(report: { mode: string; failureReason?: string }): void {
+  if (report.failureReason) throw new AnalysisFailedError(`The ${report.mode} analysis`, report.failureReason);
+}
+
 /** Normalise any thrown value (provider error, parse error) into an AnalysisFailedError. */
 export function toAnalysisFailure(analysis: string, err: unknown): AnalysisFailedError {
   if (err instanceof AnalysisFailedError) return err;

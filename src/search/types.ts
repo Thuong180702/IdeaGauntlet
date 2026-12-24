@@ -77,25 +77,35 @@ export interface ResearchBrief {
   competitorLandscape?: CompetitorLandscape;
   /** Detected niche / edge opportunities. */
   nicheOpportunities?: NicheOpportunity[];
+  /** Verbatim comments by real people, each with a link to the original. */
+  userQuotes?: SearchResult[];
+  /** What each source returned, so "blocked" is never mistaken for "nothing exists". */
+  sources?: Array<{ name: string; status: "ok" | "empty" | "blocked"; count: number }>;
 }
 
 export interface WebSearchProvider {
-  kind: "duckduckgo" | "serper" | "producthunt" | "github" | "hackernews" | "custom";
+  kind: "duckduckgo" | "serper" | "github" | "hackernews" | "appstore" | "custom";
+  /** True once the source refused or failed a request. */
+  blocked?: boolean;
   search(query: string, maxResults?: number): Promise<SearchResult[]>;
 }
 
 export interface SearchConfig {
-  provider: "duckduckgo" | "serper" | "producthunt" | "github" | "hackernews";
+  provider: "duckduckgo" | "serper" | "github" | "hackernews";
   apiKey?: string;
   maxResultsPerQuery: number;
   maxQueries: number;
   timeoutMs: number;
+  /** Search these instead of generated queries. Short keyword queries work best. */
+  queries?: string[];
+  /** Known competitor or source pages to read. */
+  urls?: string[];
 }
 
 export const DEFAULT_SEARCH_CONFIG: SearchConfig = {
   provider: "duckduckgo",
   apiKey: undefined,
   maxResultsPerQuery: 5,
-  maxQueries: 8,
+  maxQueries: 5,
   timeoutMs: 15000,
 };

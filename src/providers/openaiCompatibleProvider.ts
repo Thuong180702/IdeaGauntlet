@@ -109,6 +109,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
           }
 
           clearTimeout(activeTimeoutId);
+          attempt = retryCfg.maxRetries; // Not retryable (e.g. bad key): stop the catch below from trying again.
           throw new Error(`Provider returned ${statusCode}: ${text}`);
         }
 

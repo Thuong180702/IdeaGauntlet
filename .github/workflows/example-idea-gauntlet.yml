@@ -23,8 +23,8 @@ jobs:
       - uses: actions/checkout@v4
 
       - id: gauntlet
-        # Pin to a released tag in your own repo, e.g. Thuong180702/IdeaGauntlet@v1
-        uses: Thuong180702/IdeaGauntlet@v1
+        # Pin to a released tag in your own repo, e.g. Thuong180702/IdeaGauntlet@v0.10.0
+        uses: Thuong180702/IdeaGauntlet@v0.10.0
         with:
           idea-file: IDEA.md
           mode: court

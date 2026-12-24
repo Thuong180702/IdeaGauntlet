@@ -40,8 +40,12 @@ export function loadIdeaInput(ideaArg: string): string {
       if (!content) throw new Error(`File is empty: ${ideaArg}`);
       return content;
     } catch (err: any) {
-      if (err.code === "ENOENT") return ideaArg;
-      throw err;
+      if (!["ENOENT", "ENOTDIR", "ENAMETOOLONG"].includes(err.code)) throw err;
+      // Clearly meant as a file: analysing the file *name* would yield a confident report about nothing.
+      if (/\.(md|txt)$/i.test(ideaArg) || /^(\.{1,2}|~)?[\\/]\S*$/.test(ideaArg)) {
+        throw new Error(`Idea file not found: ${ideaArg}\nCheck the path, or pass the idea itself as quoted text.`);
+      }
+      return ideaArg; // Prose that merely contains a slash, e.g. "a B2B/B2C marketplace".
     }
   }
   return ideaArg;

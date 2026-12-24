@@ -1,10 +1,10 @@
-import { readFileSync, writeFileSync, existsSync, unlinkSync, mkdirSync } from "node:fs";
-import { resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync, writeFileSync, existsSync, unlinkSync, mkdirSync, rmdirSync } from "node:fs";
+import { resolve, dirname, sep } from "node:path";
 import { detectAllTools } from "./detectTools.js";
 import { planSetupFiles } from "./planSetupFiles.js";
 import { readManifest, writeManifest, hashContent, verifyEntry } from "./manifest.js";
 import { warnIfError } from "../utils/warn.js";
+import { resolvePackageRoot } from "../utils/packageRoot.js";
 import {
   getManifestPath,
   getMcpConfigPath,
@@ -15,7 +15,6 @@ import {
 } from "./paths.js";
 import { generateClaudeSkills } from "../integrations/claude/generateSkills.js";
 import { generateClaudeAgents } from "../integrations/claude/generateAgents.js";
-import { generateClaudeCommands } from "../integrations/claude/generateCommands.js";
 import { generateCodexConfig } from "../integrations/codex/generateAgentsMd.js";
 import { generateCursorRules } from "../integrations/cursor/generateCursorRules.js";
 import { generateAntigravityPlugin } from "../integrations/antigravity/generateAntigravityPlugin.js";
@@ -41,15 +40,6 @@ export interface GlobalSetupSummary {
   conflicts: number;
   skipped: number;
   errors: string[];
-}
-
-function resolvePackageRoot(): string {
-  const __dirname = dirname(fileURLToPath(import.meta.url));
-  // When bundled by tsup, the module is at dist/ (go up 1 level).
-  // In source (tsx dev), it's at src/setup/ (go up 2 levels).
-  const base = __dirname.replace(/[/\\]$/, "");
-  if (base.endsWith("dist")) return resolve(__dirname, "..");
-  return resolve(__dirname, "..", "..");
 }
 
 export function resolveMcpCliPath(packageRoot: string): string {
@@ -177,7 +167,7 @@ function readPackageVersion(packageRoot: string): string {
 function getGeneratorFiles(tool: string, packageVersion: string): InstallFile[] {
   switch (tool) {
     case "claude":
-      return [...generateClaudeSkills(), ...generateClaudeAgents(), ...generateClaudeCommands()];
+      return [...generateClaudeSkills(), ...generateClaudeAgents()];
     case "codex":
       return generateCodexConfig();
     case "cursor":
@@ -353,6 +343,28 @@ export async function globalSetup(options: GlobalSetupOptions): Promise<GlobalSe
         else summary.created++;
       } catch (err) {
         summary.errors.push(`Failed to write ${action.path}: ${err}`);
+      }
+    }
+
+    // Remove what an older version installed and this one no longer ships, unless the user edited it.
+    // Entries outside the folders in use this time are kept, so uninstall still finds them.
+    const current = new Set([...allEntries.map((e) => e.path), ...planActions.map((a) => a.path)]);
+    for (const entry of existingManifest?.entries ?? []) {
+      if (current.has(entry.path)) continue;
+      const detected = [...detectionResults].some(([tool, r]) =>
+        tool === entry.tool && r.detected && resolve(entry.path).startsWith(resolve(r.root) + sep));
+      const status = verifyEntry(entry);
+      if (status === "missing") continue;
+      if (!detected || entry.kind !== "file" || status !== "present") {
+        allEntries.push(entry);
+        continue;
+      }
+      try {
+        unlinkSync(entry.path);
+        summary.removed++;
+        rmdirSync(dirname(entry.path)); // only succeeds when empty
+      } catch (err: any) {
+        if (!["ENOTEMPTY", "EEXIST"].includes(err?.code)) summary.errors.push(`Failed to remove ${entry.path}: ${err}`);
       }
     }
 

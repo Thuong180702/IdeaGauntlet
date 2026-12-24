@@ -1,7 +1,7 @@
 {
   "name": "idea-gauntlet",
-  "version": "0.9.0",
-  "description": "Stress-test product ideas with adversarial agents, 7-role court debate, falsifiable assumption ledgers, synthetic users, and resource-fitted MVP plans.",
+  "version": "0.10.0",
+  "description": "Stress-test a startup idea with real prices, ratings and complaints, and check every number against its source. One skill, 15 modes, no API key.",
   "author": {
     "name": "Thuong180702",
     "url": "https://github.com/Thuong180702"

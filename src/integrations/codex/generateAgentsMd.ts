@@ -69,7 +69,7 @@ Output sections: ${compare.requiredHeadings.join(", ")}
       path: ".codex/config.toml",
       description: "Codex TOML configuration",
       content: `# IdeaGauntlet configuration for Codex CLI
-# Agent-native skills in skills/gauntlet-*/SKILL.md and AGENTS.md run directly using
+# The agent-native skill in skills/gauntlet/SKILL.md and AGENTS.md run directly using
 # Codex's own model — no IdeaGauntlet API key required.
 #
 # Optional: if you also want the IdeaGauntlet MCP server (requires an LLM API key in env),

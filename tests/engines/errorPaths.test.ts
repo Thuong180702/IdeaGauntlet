@@ -190,15 +190,16 @@ describe("Engine error paths", () => {
     const provider = new ErrorProvider();
     const report = await runMvpPlanner(testIdea, provider, { enableSearch: false });
     expect(report.mode).toBe("mvp");
-    expect(report.mvpPlan).toBeTruthy();
-    expect(report.mvpPlan!.goal).toBeTruthy();
+    expect(report.partial).toBe(true);
+    expect(report.mvpPlan).toBeUndefined();
   });
 
   it("mvpPlanner handles malformed JSON", async () => {
     const provider = new MalformedProvider();
     const report = await runMvpPlanner(testIdea, provider, { enableSearch: false });
     expect(report.mode).toBe("mvp");
-    expect(report.mvpPlan!.goal).toBeTruthy();
+    expect(report.partial).toBe(true);
+    expect(report.mvpPlan).toBeUndefined();
   });
 
   it("runUserLab handles provider error gracefully", async () => {
@@ -217,7 +218,8 @@ describe("Engine error paths", () => {
     ];
     const report = await runCompareEngine(ideas, provider, { enableSearch: false });
     expect(report.mode).toBe("compare");
-    expect(report.comparison).toBeTruthy();
+    expect(report.partial).toBe(true);
+    expect(report.comparison).toBeUndefined();
   });
 
   it("provider timeout triggers AbortError", async () => {

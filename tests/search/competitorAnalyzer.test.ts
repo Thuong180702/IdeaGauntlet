@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { analyzeCompetitors } from "../../src/search/competitorAnalyzer.js";
-import { detectNiches } from "../../src/search/nicheDetector.js";
 import type { SearchResult, PageContent } from "../../src/search/types.js";
 
 describe("competitorAnalyzer", () => {
@@ -43,39 +42,12 @@ describe("competitorAnalyzer", () => {
       {
         url: "https://notion.so",
         title: "Notion",
-        text: "Pricing: Free, Plus, Business, Enterprise tiers available",
+        text: "Pricing: Free plan, Plus $10 per user / month",
       },
     ];
 
     const landscape = analyzeCompetitors("test", sampleResults, pages);
     const notion = landscape.competitors.find(c => c.url.includes("notion.so"));
-    if (notion) {
-      expect(notion.pricing).toBeTruthy();
-    }
-  });
-});
-
-describe("nicheDetector", () => {
-  const sampleResults: SearchResult[] = [
-    { title: "Mainstream tool", url: "https://example.com", snippet: "General tool for everyone" },
-    { title: "Niche forum discussion", url: "https://forum.example.com", snippet: "Looking for tool for left-handed users" },
-  ];
-
-  it("returns array of niche opportunities", () => {
-    const niches = detectNiches("test idea", {
-      competitors: [],
-      saturationLevel: "high",
-      analysisNote: "Market is saturated",
-    }, sampleResults);
-    expect(Array.isArray(niches)).toBe(true);
-  });
-
-  it("handles empty results", () => {
-    const niches = detectNiches("test", {
-      competitors: [],
-      saturationLevel: "unknown",
-      analysisNote: "",
-    }, []);
-    expect(Array.isArray(niches)).toBe(true);
+    expect(notion?.pricing).toContain("$10 per user/mo");
   });
 });

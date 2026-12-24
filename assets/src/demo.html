@@ -1,0 +1,97 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>IdeaGauntlet demo (source of assets/demo.gif)</title>
+<!-- Open in a browser to play. render.mjs calls render(t) frame by frame to make the GIF.
+     Prices and ratings: examples/quietroom-report.md. The $19 is a planted error; the page says $12. -->
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  #stage { width: 1200px; height: 675px; position: relative; overflow: hidden; color: #141414; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1 { position: absolute; left: 60px; width: 540px; font-size: 68px; line-height: 1.04; font-weight: 800; letter-spacing: -.025em; }
+  #ask { left: 90px; top: 92px; width: 1000px; font-size: 34px; font-weight: 500; letter-spacing: 0; }
+  #idea { left: 90px; top: 170px; width: 1010px; font-size: 92px; }
+  #caret { display: inline-block; width: 8px; height: 76px; margin-left: 8px; background: #141414; vertical-align: -8px; }
+  #head { top: 210px; }
+  #sub { position: absolute; left: 60px; top: 60px; font: 600 22px ui-monospace, Menlo, Consolas, monospace; }
+  #paper { position: absolute; right: 70px; top: 0; width: 470px; height: 590px; padding: 40px 36px 0; background: #fff; font: 500 23px/1.2 ui-monospace, Menlo, Consolas, monospace;
+    --z: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / 23.5px 100%; -webkit-mask: var(--z); mask: var(--z); }
+  .shop { text-align: center; font-weight: 700; padding-bottom: 14px; }
+  .row { position: relative; padding: 8px 0 9px; border-top: 2px dashed #141414; }
+  .row .a { position: relative; display: flex; justify-content: space-between; font-weight: 700; }
+  .row .b { position: relative; font-size: 17px; color: #555; margin-top: 3px; }
+  .mark { position: absolute; left: -10px; top: 4px; bottom: 4px; width: 0; background: #b9f6ca; }
+  .tick { position: absolute; left: -31px; top: 9px; width: 20px; }
+  .price { position: relative; }
+  .strike { position: absolute; left: -4px; top: 45%; height: 4px; background: #d11a1a; }
+  .total { display: flex; justify-content: space-between; border-top: 2px dashed #141414; font-size: 36px; font-weight: 700; padding-top: 14px; }
+  #stamp { position: absolute; right: 230px; bottom: 22px; padding: 10px 24px; border: 8px solid #d11a1a; border-radius: 12px; color: #d11a1a; background: #fff; font-size: 84px; line-height: 1; font-weight: 900; }
+  #install { position: absolute; left: 60px; bottom: 56px; font: 600 21px ui-monospace, Menlo, Consolas, monospace; }
+</style>
+<div id="stage">
+  <h1 id="ask">Is this worth building?</h1>
+  <h1 id="idea"><span id="typed"></span><span id="caret"></span></h1>
+  <div id="sub">idea-gauntlet</div>
+  <h1 id="head"></h1>
+  <div id="paper"><div class="shop">WHO ALREADY DOES THIS</div><div id="rows"></div>
+    <div class="total" id="total"><span>Overall</span><span>3/10</span></div></div>
+  <div id="stamp">WEAK</div>
+  <div id="install">npx skills add Thuong180702/IdeaGauntlet</div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const IDEA = "An app where AI companions keep you company while you work.";
+const ROWS = [
+  ["Doppel", "$14.99/mo", "13 US ratings"],
+  ["Body Doubling", "$4.99/mo", "1 US rating"],
+  ["Beside", "Free", "3 US ratings"],
+  ["Focoly", "$2.99/mo", "no ratings yet"],
+  ["Focusmate", "$19/mo", "real people on video"],
+];
+$("rows").innerHTML = ROWS.map(([n, p, r]) => `<div class="row"><div class="mark"></div>
+  <svg class="tick" viewBox="0 0 20 20"><path d="M2 11l5 5L18 4" fill="none" stroke="#0a7a3f" stroke-width="4"/></svg>
+  <div class="a"><span>${n}</span><span class="price"><span class="p">${p}</span><span class="strike"></span></span></div><div class="b">${r}</div></div>`).join("");
+const rows = [...document.querySelectorAll(".row")];
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const ease = (x) => 1 - (1 - clamp(x)) ** 3;
+const show = (el, on) => { el.style.visibility = on ? "visible" : "hidden"; };
+const DURATION = 13.5;
+
+function render(t) {
+  const typing = t < 3.1, stamped = t >= 10;
+  $("stage").style.background = typing ? "#ffc93c" : stamped ? "#ff6b4a" : "#a9c7ff";
+  for (const id of ["ask", "idea"]) show($(id), typing);
+  $("typed").textContent = IDEA.slice(0, Math.round(clamp((t - 0.3) / 1.7) * IDEA.length));
+  show($("caret"), typing && (t < 2 || Math.floor(t * 3) % 2 === 0));
+  for (const id of ["sub", "head", "paper"]) show($(id), !typing);
+  $("head").textContent = stamped ? "Four close rivals. 17 ratings in all." : t < 6.2 ? "It finds who already does this." : "Then it reopens every link.";
+
+  // The receipt feeds out one line at a time, like a till printer.
+  const steps = 7, p = clamp((t - 3.1) / 2.5) * steps;
+  const fed = (Math.floor(p) + ease((p % 1) * 2)) / steps;
+  $("paper").style.transform = `translateY(${-590 * (1 - Math.min(1, fed))}px)`;
+
+  rows.forEach((row, i) => {
+    const at = 6.6 + i * 0.35, wrong = i === 4, seen = clamp((t - at) / 0.3);
+    const fixed = wrong && t >= 9.1;
+    const mark = row.querySelector(".mark");
+    mark.style.width = `${seen * 418}px`;
+    mark.style.background = wrong && !fixed ? "#ffc9c2" : "#b9f6ca";
+    show(row.querySelector(".tick"), wrong ? fixed : seen === 1);
+    row.querySelector(".strike").style.width = wrong && !fixed ? `${clamp((t - at - 0.3) / 0.2) * 92}px` : "0";
+    if (wrong) {
+      row.querySelector(".p").textContent = fixed ? "$12/mo" : "$19/mo";
+      const b = row.querySelector(".b"), caught = t >= at + 0.4 && !fixed;
+      b.textContent = caught ? "$19 is not on the page" : ROWS[4][2];
+      b.style.color = caught ? "#b01212" : "#555";
+      b.style.fontWeight = caught ? 700 : 500;
+    }
+  });
+  show($("total"), stamped);
+  const hit = ease((t - 10.4) / 0.22);
+  show($("stamp"), t >= 10.4);
+  $("stamp").style.transform = `rotate(-9deg) scale(${2.6 - 1.6 * hit})`;
+  const shake = t > 10.6 && t < 10.85 ? Math.sin(t * 90) * 5 : 0;
+  $("stage").style.transform = `translateY(${shake}px)`;
+  show($("install"), t >= 10.9);
+}
+if (!location.hash) requestAnimationFrame(function loop(ms) { render((ms / 1000) % DURATION); requestAnimationFrame(loop); });
+</script>

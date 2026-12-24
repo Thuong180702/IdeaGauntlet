@@ -49,7 +49,7 @@ export function computeVerdict(params: VerdictParams): Verdict {
 
   if (median >= 8 && evidence >= 5) return "strong";
   if (median >= 6) return "promising_but_risky";
-  if (evidence <= 1 && scores.clarity <= 3) return "pivot_recommended";
+  if (evidence <= 1 && scores.clarity <= 3 && !unassessed?.includes("clarity")) return "pivot_recommended";
   if (evidence <= 2 && median < 5) return "needs_real_evidence";
   if (median >= 4) return "unclear";
   return "weak";

@@ -4,6 +4,7 @@ import { founderFromOptions } from "../../core/founderContext.js";
 import { resolveCliProvider } from "../context.js";
 import { printNextSteps } from "../welcome.js";
 import { runImmuneEngine } from "../../engines/immuneEngine.js";
+import { assertAnalysisProduced } from "../../core/analysisError.js";
 import { buildReport } from "../../core/report.js";
 import { safeWriteOutput } from "../../utils/safeWrite.js";
 import { saveReport } from "../../history/historyStore.js";
@@ -43,6 +44,7 @@ export async function quickCommand(ideaArg: string, rawOptions: Record<string, u
     const onToken = options.stream ? (chunk: string) => process.stderr.write(chunk) : undefined;
     const report = await runImmuneEngine(idea, provider, { enableSearch, onToken });
     if (onToken) process.stderr.write("\n"); // newline after stream
+    assertAnalysisProduced(report);
     report.markdown = buildReport(report);
 
     // Save to history if --save flag

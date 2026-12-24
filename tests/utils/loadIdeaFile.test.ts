@@ -33,10 +33,16 @@ describe("loadIdeaFile", () => {
     expect(() => loadIdeaInput(testFile)).toThrow("File is empty");
   });
 
-  it("returns original string when file does not exist (ENOENT)", () => {
-    const nonExistent = resolve(scratchDir, "nonexistent.md");
-    const result = loadIdeaInput(nonExistent);
-    expect(result).toBe(nonExistent);
+  it("throws when an idea file does not exist instead of analysing its name", () => {
+    expect(() => loadIdeaInput(resolve(scratchDir, "nonexistent.md"))).toThrow(/Idea file not found/);
+    expect(() => loadIdeaInput("examples/missing.txt")).toThrow(/Idea file not found/);
+    expect(() => loadIdeaInput("./ideas/focus-room")).toThrow(/Idea file not found/);
+  });
+
+  it("still treats inline text containing slashes as an idea", () => {
+    expect(loadIdeaInput("A B2B/B2C marketplace")).toBe("A B2B/B2C marketplace");
+    const long = `A marketplace and/or directory ${"for local cafes ".repeat(30)}`;
+    expect(loadIdeaInput(long)).toBe(long);
   });
 
   it("handles .txt extension", () => {
